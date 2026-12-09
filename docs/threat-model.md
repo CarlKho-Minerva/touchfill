@@ -1,0 +1,135 @@
+# blindfill threat model
+
+This page says what blindfill protects, from whom, how, and where it stops. If you find a way
+around anything listed under "defended", please report it (see [SECURITY.md](../SECURITY.md)).
+
+## What we're protecting
+
+1. **Your saved passwords and one-time codes.** The main asset.
+2. **The decision to use one.** Only you, at your computer, should be able to say yes.
+3. **The record of what happened.** You should be able to see afterwards which agent used which
+   login, on which site, and when.
+
+## The parts and who trusts whom
+
+| Part | Runs as | Holds secrets? | Trusted for |
+|---|---|---|---|
+| The agent (Claude Code, Codex, pi, a script) | you, or another account | never | nothing |
+| `blindfill-mcp` and the `blindfill` command | the agent's process | never | passing requests along |
+| The broker (`blindfilld`) | you | for about a second per fill, in memory | matching sites, asking you, sealing |
+| The approval prompt (Touch ID helper, Windows Hello) | you, on your screen | no | showing you the request, taking your yes |
+| Your password manager's CLI | you | yes | storing secrets |
+| The browser extension | your browser | for about a second per fill, in memory | filling the page, checking it after |
+| The website | someone else | gets the password it asked for | nothing beyond that |
+
+Everything the agent sends is an untrusted claim: the site it names, the reason it gives, the name
+it calls itself. The broker cleans that text (control characters, bidirectional overrides,
+zero-width characters and line separators are stripped, length is capped) and the prompt shows the
+reason and the agent's name labelled as the agent's own words.
+
+## Defended
+
+**The agent reading the password through its own channels.** The agent talks to the broker over a
+local socket (a named pipe on Windows). No reply on that socket ever contains a password or code:
+search returns title, username and websites; fill returns an outcome. Adapter errors are replaced
+with a generic message before they reach the agent, so a password manager that echoes a secret in
+an error can't leak it that way. Tests plant canary secrets and look for them, plain, base64 and
+URL-encoded, in every reply, in the MCP server's and CLI's output, in the broker's files and audit
+log, and in the browser console.
+
+**The agent reading the password off the page.** The fill happens inside the extension. Before
+submitting, it checks the page address, title, visible text, other fields and element attributes
+for the password; if it's there (for example a page that copies what you type into visible text),
+the extension removes it, clears the fields and reports `secret_visible` without submitting. After
+submitting it waits up to ten seconds for the page to move on or for the values to leave the form;
+if neither happens, it clears what it filled. The browser tests read the page the way a
+DevTools-driving agent would (address, title, HTML, field values, text, accessibility tree) after
+every scenario and find no canary.
+
+**Approving without a person.** Approval comes only from the operating system's own prompt: Touch ID
+(or, if you configure it, an Apple Watch or the Mac's password) through LocalAuthentication on
+macOS, Windows Hello on Windows. The helper prints "approve" in exactly one place, inside the
+success branch of that check. There's no flag, environment variable, config key or command that
+approves, and a config key that looks like an attempt (`autoApprove`, `skipApproval` and the like)
+is an error. On an operating system with no supported prompt, the broker refuses everything. Tests
+check all of this in the source and by running the shipped daemon.
+
+**A look-alike site.** A login matches a page only when the page's host equals a saved host or is a
+subdomain of one (a leading `www.` is ignored), the page uses https (plain http only on your own
+machine: localhost, 127.0.0.1, ::1, `*.localhost`), and the port matches. A saved https site never
+matches an http page. The extension checks again before every fill step, against the tab's real
+address rather than the one the agent named, and the code that writes into the page refuses unless
+the page is still on exactly the origin that was just checked, so a tab that moves at the last
+moment gets nothing.
+
+**Forms that would leak.** The extension refuses sign-up forms (two password boxes, or
+`autocomplete="new-password"`), forms that send with GET (the password would land in the address
+bar and history), and forms that send anywhere but https (plain http only on your own machine).
+
+**Another password manager's pop-up.** While an agent holds a grant for a tab, the extension hides
+the inline menus of common password managers and any extension frame drawn into the page, so the
+agent can't click one into filling something you didn't approve. They come back when the session
+ends.
+
+**A web page, or another program, talking to the broker as if it were the extension.** The broker's
+extension port listens on 127.0.0.1 only and refuses connections whose Origin isn't a browser
+extension. Origin can be forged by a local program, so it isn't the real check: pairing is. The
+extension holds a non-extractable key; pairing shows a six-digit code computed from both public
+keys in the extension's options page and in the Touch ID prompt, and you approve only if they match.
+Pairing prompts are rate-limited to one every 30 seconds. After pairing, every command to the
+extension is sealed: ECDH P-256 with both the broker's long-term key and a fresh key per message,
+HKDF-SHA256, AES-256-GCM, with a 30-second expiry and a one-time id, so a captured command can't be
+replayed. The extension pins the broker's key and won't follow a different broker until you choose
+Forget pairing.
+
+**Standing access.** A grant belongs to one session, covers only the logins you picked, and lasts
+30 minutes by default (8 hours at most). Sessions opened by the MCP server end when the agent
+disconnects; `end_task` ends them at once. Session tokens are stored only as hashes and compared in
+constant time. One approval request per session can be pending, and at most three across the broker,
+so an agent can't flood you with prompts.
+
+**Quiet edits to the record.** The audit log is hash-chained JSON lines. `blindfill audit --verify`
+catches an edited, removed or reordered line. The log refuses fields named like secrets (password,
+token, code and so on).
+
+**Secrets at rest.** blindfill never writes a password or code to disk. It reads one from your
+password manager only after you approve and only when the agent asks to fill, seals it for the
+extension and drops it. Search results kept for speed (`proton-index.json`) hold titles, usernames
+and websites only.
+
+## Not defended
+
+**Malware, or an agent with a shell, running as you.** Anything that runs as your user account can
+read what you can: your password manager's CLI session, the broker's private key in `~/.blindfill/`,
+the browser's profile and the extension's storage. blindfill keeps the password out of the paths an
+agent normally uses; it doesn't contain a program that sets out to steal it. If you want that
+boundary, run the agent as a separate operating-system user or in a container or VM, and keep the
+broker and browser in your own account. The agent then reaches the broker only through its socket.
+
+**An agent with full DevTools control of your browser.** The Chrome DevTools Protocol can attach to
+extension service workers and to the isolated world the fill code runs in, and it can read a field
+during the moment it holds the password. The post-fill checks narrow the window to about a second;
+they can't close it against an agent that's watching for it. Agents that work from screenshots or
+accessibility snapshots fit this design; an agent with raw DevTools access to the same browser
+profile is effectively you.
+
+**A malicious site you approved.** The site you sign in to gets the password, as it would if you
+typed it. blindfill only makes sure it's the site you saved.
+
+**A compromised password manager CLI or browser.** blindfill trusts them.
+
+**Memory.** The password exists for a short time as a JavaScript string in the broker and the
+extension. JavaScript can't zero memory on demand, so a memory dump at the wrong moment could
+contain it.
+
+**You approving the wrong thing.** The prompt shows the site, the login and the agent's own reason.
+If an agent lies convincingly and you approve, it gets to use that login on that site for the life of
+the grant, which is why grants are short and scoped to one site's logins.
+
+## Known gaps
+
+- Sign-in forms inside frames aren't filled; top-level pages only.
+- No passkeys or WebAuthn.
+- No approval prompt on Linux yet (so Linux refuses everything).
+- Windows Hello support is experimental and hasn't been exercised with a real device by the author.
+- The list of password-manager pop-ups that Agentic Mode hides is a list; a new design can slip past.
