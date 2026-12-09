@@ -58,6 +58,13 @@ export function loadConfig(home = blindfillHome()) {
   cfg.approvalTimeoutSeconds = Math.min(Math.max(Number(cfg.approvalTimeoutSeconds) || 120, 10), 600);
   if (!["biometrics", "biometrics-or-watch", "owner"].includes(cfg.approval.macos)) cfg.approval.macos = "biometrics";
   if (!Array.isArray(cfg.adapters)) cfg.adapters = [];
+  // A leading ~ in a path setting means the home folder, as it would in a shell.
+  cfg.adapters = cfg.adapters.map((a) => {
+    if (!a || typeof a !== "object") return a;
+    const out = { ...a };
+    for (const k of ["sessionDir", "database", "keyFile"]) if (typeof out[k] === "string") out[k] = expandHome(out[k]);
+    return out;
+  });
   // Keys that look like an attempt to turn approval off are rejected loudly, not ignored quietly.
   for (const k of Object.keys(user)) {
     if (/approve|bypass|skip|unattended|headless|yolo/i.test(k) && k !== "approval" && k !== "approvalTimeoutSeconds") {
@@ -65,6 +72,12 @@ export function loadConfig(home = blindfillHome()) {
     }
   }
   return { ...cfg, path, home };
+}
+
+export function expandHome(p) {
+  if (p === "~") return homedir();
+  if (p.startsWith("~/") || p.startsWith("~\\")) return join(homedir(), p.slice(2));
+  return p;
 }
 
 export function writeJsonPrivate(path, data) {

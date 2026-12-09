@@ -2,8 +2,8 @@
 //
 // Setup (once): make a Proton Pass agent for blindfill with read access to one vault, and log it in
 // with its own session folder, so blindfill never touches your own CLI session:
-//   pass-cli agent create blindfill --vault Personal --expiration 30d
-//   PROTON_PASS_SESSION_DIR=~/.blindfill/proton pass-cli login   (with the agent token)
+//   pass-cli agent create blindfill --vault Personal --expiration 1m
+//   PROTON_PASS_SESSION_DIR=~/.blindfill/proton pass-cli login --pat <the token it printed>
 // Every read blindfill makes carries a reason (PROTON_PASS_AGENT_REASON), which Proton records in
 // the agent's own audit log: `pass-cli agent monitor blindfill`.
 //

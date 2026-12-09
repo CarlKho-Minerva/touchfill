@@ -119,3 +119,23 @@ test("config builds adapters and rejects unknown ones", () => {
     rmrf(home);
   }
 });
+
+test("a leading ~ in a path setting means the home folder", async () => {
+  const { loadConfig } = await import("../../src/config.js");
+  const { homedir } = await import("node:os");
+  const home = tempHome();
+  try {
+    writeFileSync(join(home, "config.json"), JSON.stringify({ adapters: [
+      { type: "proton", sessionDir: "~/.blindfill/proton" },
+      { type: "keepassxc", database: "~/vault.kdbx", keyFile: "/abs/key.keyx" },
+    ] }));
+    const cfg = loadConfig(home);
+    assert.equal(cfg.adapters[0].sessionDir, join(homedir(), ".blindfill/proton"));
+    assert.equal(cfg.adapters[1].database, join(homedir(), "vault.kdbx"));
+    assert.equal(cfg.adapters[1].keyFile, "/abs/key.keyx", "absolute paths stay as they are");
+    const [proton] = createAdapters(cfg);
+    assert.equal(proton.env.PROTON_PASS_SESSION_DIR, join(homedir(), ".blindfill/proton"));
+  } finally {
+    rmrf(home);
+  }
+});
