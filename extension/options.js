@@ -5,7 +5,7 @@ async function refresh() {
   const s = await ask({ type: "status" });
   if (!s) return;
   $("state").textContent = s.connected && s.paired ? "Connected and paired. Agents can ask for logins; you approve each one on your computer."
-    : s.connected ? "Connected, not paired yet." : "Not connected. Start the broker with: blindfill daemon";
+    : s.connected ? "Connected, not paired yet." : "Not connected. Start the broker with: touchfill daemon";
   $("pair").hidden = !s.code;
   $("code").textContent = s.code || "";
   $("note").textContent = s.note || "";

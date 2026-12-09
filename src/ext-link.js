@@ -1,4 +1,4 @@
-// The link between the broker and the blindfill browser extension: a WebSocket on 127.0.0.1.
+// The link between the broker and the touchfill browser extension: a WebSocket on 127.0.0.1.
 //
 // The socket itself is not trusted. Any program on the computer can connect to it, and any program
 // could listen on the port while the broker is down. What makes it safe is the pairing:
@@ -196,7 +196,7 @@ export class ExtLink {
   /** Find the tab the agent means. Exactly one tab must fit. */
   async resolveTab(sessionId, url) {
     const live = [...this.conns].filter((c) => c.paired);
-    if (!live.length) throw new BrokerError("no_extension", "the blindfill browser extension is not connected");
+    if (!live.length) throw new BrokerError("no_extension", "the touchfill browser extension is not connected");
     const answers = await Promise.all(live.map((c) => this.#command(c, "tab.resolve", { url, sessionId }, 8_000).then((r) => ({ c, r }), () => null)));
     const hits = answers.filter((a) => a && a.r && a.r.found);
     if (!hits.length) {

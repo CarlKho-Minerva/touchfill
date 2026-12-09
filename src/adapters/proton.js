@@ -1,11 +1,11 @@
 // Proton Pass, through its official command-line tool, pass-cli.
 //
-// Setup (once): make a Proton Pass agent for blindfill with read access to one vault, and log it in
-// with its own session folder, so blindfill never touches your own CLI session:
-//   pass-cli agent create blindfill --vault Personal --expiration 1m
-//   PROTON_PASS_SESSION_DIR=~/.blindfill/proton pass-cli login --pat <the token it printed>
-// Every read blindfill makes carries a reason (PROTON_PASS_AGENT_REASON), which Proton records in
-// the agent's own audit log: `pass-cli agent monitor blindfill`.
+// Setup (once): make a Proton Pass agent for touchfill with read access to one vault, and log it in
+// with its own session folder, so touchfill never touches your own CLI session:
+//   pass-cli agent create touchfill --vault Personal --expiration 1m
+//   PROTON_PASS_SESSION_DIR=~/.touchfill/proton pass-cli login --pat <the token it printed>
+// Every read touchfill makes carries a reason (PROTON_PASS_AGENT_REASON), which Proton records in
+// the agent's own audit log: `pass-cli agent monitor touchfill`.
 //
 // What pass-cli gives: `item list` returns titles and ids only, so finding logins for a site means
 // viewing the items whose title names the site. `item view` returns the whole item, password
@@ -94,7 +94,7 @@ export class ProtonPassAdapter {
         const cached = this.index[i.id];
         if (cached && cached.modified === i.modified) { out.push({ id: i.id, ...cached }); continue; }
         let item;
-        try { item = await this.#view(i.id, `blindfill: find logins for ${host}`); } catch { continue; }
+        try { item = await this.#view(i.id, `touchfill: find logins for ${host}`); } catch { continue; }
         const m = ProtonPassAdapter.meta(item);
         item = null; // the full item, password included, goes no further
         this.index[i.id] = { ...m, modified: i.modified };
@@ -108,11 +108,11 @@ export class ProtonPassAdapter {
 
   async getSecret(id, { reason } = {}) {
     if (!/^[A-Za-z0-9_=+/-]{4,200}$/.test(id)) throw new Error("bad Proton Pass item id");
-    const item = await this.#view(id, reason || "blindfill: approved fill");
+    const item = await this.#view(id, reason || "touchfill: approved fill");
     const login = item?.content?.content?.Login || {};
     const secret = { username: String(login.username || login.email || ""), password: String(login.password || ""), totp: "" };
     if (login.totp_uri) {
-      const r = await this.#pass(["item", "totp", "--vault-name", this.vault, `--item-id=${id}`, "--output", "json"], reason || "blindfill: approved fill");
+      const r = await this.#pass(["item", "totp", "--vault-name", this.vault, `--item-id=${id}`, "--output", "json"], reason || "touchfill: approved fill");
       const m = r.code === 0 ? /\b(\d{6,8})\b/.exec(r.stdout) : null;
       if (m) secret.totp = m[1];
     }

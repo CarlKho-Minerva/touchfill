@@ -1,5 +1,5 @@
 // TEST ONLY. Make a real KeePassXC database (key file only, no password) with test entries.
-// Passwords are typed into keepassxc-cli on stdin, the same way blindfill reads them.
+// Passwords are typed into keepassxc-cli on stdin, the same way touchfill reads them.
 
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";

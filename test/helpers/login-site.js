@@ -1,4 +1,4 @@
-// TEST ONLY. A small website on 127.0.0.1 with the kinds of sign-in page blindfill has to handle,
+// TEST ONLY. A small website on 127.0.0.1 with the kinds of sign-in page touchfill has to handle,
 // including hostile ones. It records what it receives, as a real site would.
 
 import http from "node:http";

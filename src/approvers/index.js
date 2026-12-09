@@ -21,7 +21,7 @@ export function unavailableApprover(detail) {
 export function platformApprover(config) {
   if (process.platform === "darwin") return macosApprover(config);
   if (process.platform === "win32") return windowsApprover(config);
-  return unavailableApprover(`blindfill has no approval prompt for ${process.platform} yet, so it denies every request`);
+  return unavailableApprover(`touchfill has no approval prompt for ${process.platform} yet, so it denies every request`);
 }
 
 export { parseAnswer } from "./answer.js";

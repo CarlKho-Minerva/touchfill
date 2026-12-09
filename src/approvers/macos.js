@@ -1,5 +1,5 @@
 // macOS approval: a small Swift program (macos/approve.swift) that shows a chooser and then the
-// system's Touch ID prompt. blindfill compiles it the first time it is needed, with the swiftc that
+// system's Touch ID prompt. touchfill compiles it the first time it is needed, with the swiftc that
 // ships with Xcode or the Command Line Tools.
 
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
@@ -8,15 +8,15 @@ import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { run } from "../adapters/exec.js";
 import { parseAnswer } from "./answer.js";
-import { blindfillHome } from "../config.js";
+import { touchfillHome } from "../config.js";
 
 const SOURCE = fileURLToPath(new URL("./macos/approve.swift", import.meta.url));
 
-export async function ensureMacHelper(home = blindfillHome()) {
+export async function ensureMacHelper(home = touchfillHome()) {
   const src = readFileSync(SOURCE);
   const tag = createHash("sha256").update(src).digest("hex").slice(0, 12);
   const dir = join(home, "bin");
-  const bin = join(dir, `blindfill-approve-${tag}`);
+  const bin = join(dir, `touchfill-approve-${tag}`);
   if (existsSync(bin)) return bin;
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const r = await run("swiftc", ["-O", "-swift-version", "5", SOURCE, "-o", bin], { timeoutMs: 300_000 });

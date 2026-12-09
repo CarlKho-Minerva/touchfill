@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // TEST ONLY. Stands in for Proton's pass-cli, with the same JSON shapes (checked against pass-cli 2.7.0
 // on 2026-12-08: `item list` gives ids and titles only; `item view` gives the whole item). It records
-// every call (arguments and the reason variable) so tests can check what blindfill passed.
+// every call (arguments and the reason variable) so tests can check what touchfill passed.
 import { readFileSync, appendFileSync } from "node:fs";
 const args = process.argv.slice(2);
 const vault = JSON.parse(readFileSync(process.env.STUB_VAULT, "utf8"));

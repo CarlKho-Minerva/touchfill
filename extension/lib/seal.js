@@ -15,7 +15,7 @@
 //   Every plaintext carries an expiry and a unique id, which the receiver checks, so a captured
 //   message cannot be replayed later.
 
-const LABEL = "blindfill/v1";
+const LABEL = "touchfill/v1";
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 const subtle = () => globalThis.crypto.subtle;

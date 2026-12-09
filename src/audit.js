@@ -1,5 +1,5 @@
 // The audit log: one JSON line per event, each line carrying the hash of the line before it, so an
-// edit or a deleted line in the middle shows up when the chain is checked (`blindfill audit --verify`).
+// edit or a deleted line in the middle shows up when the chain is checked (`touchfill audit --verify`).
 // It never holds a secret: entries are checked for secret-looking fields before they are written.
 
 import { appendFileSync, existsSync, readFileSync, openSync, closeSync, fstatSync, readSync } from "node:fs";

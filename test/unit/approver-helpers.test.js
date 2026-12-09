@@ -15,7 +15,7 @@ test("macOS: the Touch ID helper compiles, and its probe answers without showing
     const home = tempHome("bf-mac-");
     try {
       const bin = await ensureMacHelper(home);
-      assert.ok(bin.includes("blindfill-approve-"));
+      assert.ok(bin.includes("touchfill-approve-"));
       assert.equal(await ensureMacHelper(home), bin, "built once, then reused");
       const p = await macosApprover({ home, approval: { macos: "biometrics" } }).probe();
       assert.equal(typeof p.available, "boolean");

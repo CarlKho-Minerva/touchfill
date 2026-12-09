@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// blindfill's MCP server (stdio). Add it to any MCP-capable agent:
-//   claude mcp add blindfill -- npx blindfill-mcp
+// touchfill's MCP server (stdio). Add it to any MCP-capable agent:
+//   claude mcp add touchfill -- npx touchfill-mcp
 // It opens one broker session per connection; the session and every grant in it end when the agent
 // disconnects. None of its tools can return a password or a one-time code.
 
@@ -26,7 +26,7 @@ const TOOLS = [
   },
   {
     name: "fill_login",
-    description: "Have the blindfill browser extension fill an approved login into the tab and submit it. Do not read or screenshot the page while this runs; when it returns, the password has already left the page. Returns whether the sign-in went through.",
+    description: "Have the touchfill browser extension fill an approved login into the tab and submit it. Do not read or screenshot the page while this runs; when it returns, the password has already left the page. Returns whether the sign-in went through.",
     inputSchema: {
       type: "object",
       properties: {
@@ -48,8 +48,8 @@ const TOOLS = [
     inputSchema: { type: "object", properties: {} },
   },
   {
-    name: "blindfill_status",
-    description: "Whether the blindfill broker, its browser extension and the password manager are ready.",
+    name: "touchfill_status",
+    description: "Whether the touchfill broker, its browser extension and the password manager are ready.",
     inputSchema: { type: "object", properties: {} },
   },
 ];
@@ -73,7 +73,7 @@ async function ensureSession() {
 }
 
 async function callTool(name, args = {}) {
-  if (name === "blindfill_status") return (await broker()).call("status", { deep: true });
+  if (name === "touchfill_status") return (await broker()).call("status", { deep: true });
   if (name === "end_task") {
     if (!session) return { ended: true };
     const r = await (await broker()).call("session.end", { session });
@@ -101,7 +101,7 @@ async function handle(msg) {
       send({ jsonrpc: "2.0", id, result: {
         protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0],
         capabilities: { tools: {} },
-        serverInfo: { name: "blindfill", version: VERSION },
+        serverInfo: { name: "touchfill", version: VERSION },
         instructions: "Use request_login, then fill_login, to sign in to websites with the person's saved logins. You never receive passwords. Call end_task when you are done.",
       } });
       return;
@@ -113,7 +113,7 @@ async function handle(msg) {
         const out = await callTool(params.name, params.arguments || {});
         send({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text: JSON.stringify(out, null, 2) }], isError: false } });
       } catch (e) {
-        send({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text: `blindfill: ${e.message}` }], isError: true } });
+        send({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text: `touchfill: ${e.message}` }], isError: true } });
       }
       return;
     }
@@ -123,7 +123,7 @@ async function handle(msg) {
   }
 }
 
-process.on("uncaughtException", (e) => { process.stderr.write(`blindfill-mcp: ${e && e.message}\n`); });
+process.on("uncaughtException", (e) => { process.stderr.write(`touchfill-mcp: ${e && e.message}\n`); });
 const rl = createInterface({ input: process.stdin });
 rl.on("line", (line) => {
   if (!line.trim()) return;

@@ -32,7 +32,7 @@ test("shipped code never imports test code", () => {
 });
 
 test("the only environment variables shipped code reads move folders, never behaviour", () => {
-  const allowed = new Set(["BLINDFILL_HOME", "BLINDFILL_SESSION"]);
+  const allowed = new Set(["TOUCHFILL_HOME", "TOUCHFILL_SESSION"]);
   for (const f of shipped().filter((f) => f.path.endsWith(".js"))) {
     for (const m of f.text.matchAll(/process\.env\.([A-Z_][A-Z0-9_]*)/g)) {
       assert.ok(allowed.has(m[1]), `${f.path} reads process.env.${m[1]}`);
@@ -42,12 +42,12 @@ test("the only environment variables shipped code reads move folders, never beha
 });
 
 test("no approve-without-a-person switch exists anywhere in shipped code", () => {
-  const banned = /auto[-_ ]?approv|skip[-_ ]?approv|no[-_ ]?prompt|--yes\b|--force-approve|always[-_ ]?allow|BLINDFILL_APPROVE/i;
+  const banned = /auto[-_ ]?approv|skip[-_ ]?approv|no[-_ ]?prompt|--yes\b|--force-approve|always[-_ ]?allow|TOUCHFILL_APPROVE/i;
   for (const f of shipped()) assert.ok(!banned.test(f.text), `${f.path} mentions an approval bypass`);
 });
 
 test("the daemon program reads no command-line options", () => {
-  const d = readFileSync(join(root, "bin", "blindfilld.js"), "utf8") + readFileSync(join(root, "src", "run-daemon.js"), "utf8");
+  const d = readFileSync(join(root, "bin", "touchfilld.js"), "utf8") + readFileSync(join(root, "src", "run-daemon.js"), "utf8");
   assert.ok(!/process\.argv/.test(d));
   assert.match(d, /platformApprover\(config\)/);
 });
@@ -85,14 +85,14 @@ test("on a system with no approval prompt, the shipped daemon denies everything,
     assert.equal(platformApprover({}).name, "none");
     const home = tempHome();
     writeFileSync(join(home, "config.json"), JSON.stringify({ port: 0, adapters: [] }));
-    const env = { ...process.env, BLINDFILL_HOME: home, BLINDFILL_AUTO_APPROVE: "1", BLINDFILL_APPROVER: "test", APPROVE: "yes", CI: "true" };
-    const d = spawn(process.execPath, [join(root, "bin", "blindfilld.js"), "--auto-approve", "--approver=test"], { env, stdio: ["ignore", "ignore", "pipe"] });
+    const env = { ...process.env, TOUCHFILL_HOME: home, TOUCHFILL_AUTO_APPROVE: "1", TOUCHFILL_APPROVER: "test", APPROVE: "yes", CI: "true" };
+    const d = spawn(process.execPath, [join(root, "bin", "touchfilld.js"), "--auto-approve", "--approver=test"], { env, stdio: ["ignore", "ignore", "pipe"] });
     let err = "";
     d.stderr.on("data", (c) => (err += c));
     try {
       for (let i = 0; i < 50 && !/ready/.test(err); i++) await sleep(100);
       assert.match(err, /approval by none/);
-      const r = spawnSync(process.execPath, [join(root, "bin", "blindfill.js"), "status", "--json"], { env, encoding: "utf8" });
+      const r = spawnSync(process.execPath, [join(root, "bin", "touchfill.js"), "status", "--json"], { env, encoding: "utf8" });
       assert.equal(JSON.parse(r.stdout).approver, "none");
     } finally {
       d.kill();

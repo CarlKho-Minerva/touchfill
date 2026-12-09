@@ -156,7 +156,7 @@ export class Broker {
     if (tabUrl && site && hostOf(site) && hostOf(site) !== hostOf(tabUrl) && !hostOf(tabUrl).endsWith("." + hostOf(site))) {
       throw new BrokerError("bad_request", "site and tab_url name different sites");
     }
-    if (!pageAllowed(siteUrl.href)) throw new BrokerError("not_https", "blindfill only fills https pages (plain http only on localhost)");
+    if (!pageAllowed(siteUrl.href)) throw new BrokerError("not_https", "touchfill only fills https pages (plain http only on localhost)");
     if (s.pending) throw new BrokerError("busy", "this session already has a request waiting for approval");
     if (this.waiting >= 3) throw new BrokerError("busy", "too many requests are waiting for approval; try again shortly");
 
@@ -240,7 +240,7 @@ export class Broker {
     if (!it) throw new BrokerError("no_item", "that item is not part of the grant");
     if (!tabUrl || !pageAllowed(tabUrl)) throw new BrokerError("not_https", "tab_url must be the https page to sign in on");
     if (!siteMatches(tabUrl, it.urls)) throw new BrokerError("site_mismatch", `the login is saved for ${matchingHosts(it.urls).join(", ")}, not ${hostOf(tabUrl)}`);
-    if (!this.extLink || !this.extLink.connected()) throw new BrokerError("no_extension", "the blindfill browser extension is not connected");
+    if (!this.extLink || !this.extLink.connected()) throw new BrokerError("no_extension", "the touchfill browser extension is not connected");
 
     const tab = await this.extLink.resolveTab(s.id, tabUrl);
     if (!siteMatches(tab.url, it.urls)) throw new BrokerError("site_mismatch", "the tab is no longer on the login's site");
@@ -252,7 +252,7 @@ export class Broker {
     let result;
     try {
       try {
-        secret = await withTimeout(adapter.getSecret(it.rawId, { reason: `blindfill: ${s.agent} signing in to ${host} (${g.id})` }), 60_000, "timed out");
+        secret = await withTimeout(adapter.getSecret(it.rawId, { reason: `touchfill: ${s.agent} signing in to ${host} (${g.id})` }), 60_000, "timed out");
       } catch (e) {
         // A vault tool's own error text could, in theory, echo a value it was handling. It never
         // goes to the agent or the audit log; only the fact that the read failed does.

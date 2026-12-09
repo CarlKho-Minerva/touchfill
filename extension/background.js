@@ -1,4 +1,4 @@
-// The blindfill extension's service worker.
+// The touchfill extension's service worker.
 //
 // It keeps one WebSocket to the broker on 127.0.0.1, pairs with it once (the person approves on the
 // broker side and checks the six-digit code shown in this extension's settings page), and then
@@ -22,7 +22,7 @@ const seen = new Map();
 
 function db() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open("blindfill", 1);
+    const req = indexedDB.open("touchfill", 1);
     req.onupgradeneeded = () => req.result.createObjectStore("keys");
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -66,7 +66,7 @@ async function setStatus(patch) {
   await chrome.storage.session.set({ status: next });
   const text = next.code ? "PAIR" : next.connected && next.paired ? "" : "OFF";
   await chrome.action.setBadgeText({ text });
-  await chrome.action.setTitle({ title: next.code ? `blindfill: pairing code ${next.code}` : next.connected && next.paired ? "blindfill: ready" : "blindfill: broker not connected" });
+  await chrome.action.setTitle({ title: next.code ? `touchfill: pairing code ${next.code}` : next.connected && next.paired ? "touchfill: ready" : "touchfill: broker not connected" });
 }
 
 // ------------------------------------------------------------------ connection
@@ -99,7 +99,7 @@ async function connect() {
 }
 
 setInterval(() => { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: "ping" })); }, 20_000);
-chrome.alarms.create("blindfill-wake", { periodInMinutes: 0.5 });
+chrome.alarms.create("touchfill-wake", { periodInMinutes: 0.5 });
 chrome.alarms.onAlarm.addListener(() => connect());
 chrome.runtime.onStartup.addListener(() => connect());
 chrome.runtime.onInstalled.addListener(() => connect());
@@ -109,7 +109,7 @@ async function onMessage(sock, msg) {
   if (msg.t === "welcome") {
     if (!brokerPub) { await forgetPairing(); return; } // the broker knows us but we lost its key: pair again
     if (brokerPub !== msg.broker) {
-      await setStatus({ connected: false, paired: false, note: "a different broker answered on this port; open blindfill's settings and press Forget pairing to pair with it" });
+      await setStatus({ connected: false, paired: false, note: "a different broker answered on this port; open touchfill's settings and press Forget pairing to pair with it" });
       sock.close();
       return;
     }
@@ -327,7 +327,7 @@ async function doFill(m) {
         return done(false, "error", "could not reach the page");
       }
       if (!r) return done(false, "error", "the page did not answer");
-      if (r.exposed) return done(false, "secret_visible", `the page showed the secret (${r.exposed.join(", ")}); blindfill removed it and cleared the fields`);
+      if (r.exposed) return done(false, "secret_visible", `the page showed the secret (${r.exposed.join(", ")}); touchfill removed it and cleared the fields`);
       if (r.refused) return done(false, r.refused, REFUSALS[r.refused] || r.detail || "refused");
       if (r.nothing) {
         if (!steps) return done(false, "no_login_form", "no login field was found on the page");
@@ -343,14 +343,14 @@ async function doFill(m) {
       const s = await settle(tabId, mark, kind);
       if (s.stuck) {
         try { await run(tabId, "clear", {}); } catch { /* ignore */ }
-        return done(false, "not_submitted", "the form did not submit; blindfill cleared the filled values");
+        return done(false, "not_submitted", "the form did not submit; touchfill cleared the filled values");
       }
       if (await onSite()) {
         let c = null;
         try { c = await run(tabId, "check", { p: creds.p, t: creds.t, mark }); } catch { /* navigating */ }
         if (c && c.exposed && c.exposed.length) {
           try { await run(tabId, "scrub", { p: creds.p, t: creds.t }); } catch { /* ignore */ }
-          return done(false, "secret_visible", `the page showed the secret after submitting (${c.exposed.join(", ")}); blindfill removed it`);
+          return done(false, "secret_visible", `the page showed the secret after submitting (${c.exposed.join(", ")}); touchfill removed it`);
         }
       }
     }

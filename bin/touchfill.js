@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// blindfill command line. Every command talks to the running broker; none of them can approve
+// touchfill command line. Every command talks to the running broker; none of them can approve
 // anything. Approval only happens in the operating system's own prompt on your computer.
 
 import { writeFileSync, mkdirSync } from "node:fs";
@@ -8,25 +8,25 @@ import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { AgentClient } from "../src/agent-client.js";
 import { AuditLog } from "../src/audit.js";
-import { blindfillHome, ensureHome, loadConfig } from "../src/config.js";
+import { touchfillHome, ensureHome, loadConfig } from "../src/config.js";
 import { platformApprover } from "../src/approvers/index.js";
 
-const HELP = `blindfill: let an AI agent sign in with your saved logins without ever seeing them.
+const HELP = `touchfill: let an AI agent sign in with your saved logins without ever seeing them.
 
-  blindfill daemon                       run the broker (approval by Touch ID / Windows Hello)
-  blindfill status [--deep]              broker, adapters, extension
-  blindfill doctor                       status, plus whether this computer can show the approval prompt
-  blindfill request <site> --reason <text> [--tab <url>] [--agent <name>]
+  touchfill daemon                       run the broker (approval by Touch ID / Windows Hello)
+  touchfill status [--deep]              broker, adapters, extension
+  touchfill doctor                       status, plus whether this computer can show the approval prompt
+  touchfill request <site> --reason <text> [--tab <url>] [--agent <name>]
                                          ask for a login; you approve it on your computer
-  blindfill fill <grant> --tab <url> [--item <id>]
+  touchfill fill <grant> --tab <url> [--item <id>]
                                          the extension fills and submits the login in that tab
-  blindfill grants                       what this session may use
-  blindfill end                          end the session and drop its grants
-  blindfill audit [--tail N] [--verify]  the audit log
-  blindfill install-launchd              macOS: start the broker at login (so Touch ID can prompt)
+  touchfill grants                       what this session may use
+  touchfill end                          end the session and drop its grants
+  touchfill audit [--tail N] [--verify]  the audit log
+  touchfill install-launchd              macOS: start the broker at login (so Touch ID can prompt)
 
 Sessions: "request" opens one and prints it. Keep it for later commands with
-  export BLINDFILL_SESSION=<session>      (or pass --session <session>)
+  export TOUCHFILL_SESSION=<session>      (or pass --session <session>)
 Add --json to any command for machine-readable output.`;
 
 function parseArgs(argv) {
@@ -62,7 +62,7 @@ async function main() {
   }
 
   if (cmd === "audit") {
-    const path = join(blindfillHome(), "audit.jsonl");
+    const path = join(touchfillHome(), "audit.jsonl");
     if (o.verify) {
       const v = AuditLog.verify(path);
       show(o, v, (x) => x.ok ? `audit log intact: ${x.entries} entries` : `audit log BROKEN at line ${x.brokenAt}: ${x.why}`);
@@ -77,13 +77,13 @@ async function main() {
     if (process.platform !== "darwin") { console.error("install-launchd is for macOS"); return 2; }
     const dir = join(homedir(), "Library", "LaunchAgents");
     mkdirSync(dir, { recursive: true });
-    const plist = join(dir, "com.blindfill.broker.plist");
+    const plist = join(dir, "com.touchfill.broker.plist");
     const node = process.execPath;
-    const script = fileURLToPath(new URL("./blindfilld.js", import.meta.url));
+    const script = fileURLToPath(new URL("./touchfilld.js", import.meta.url));
     writeFileSync(plist, `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>Label</key><string>com.blindfill.broker</string>
+  <key>Label</key><string>com.touchfill.broker</string>
   <key>ProgramArguments</key><array><string>${node}</string><string>${script}</string></array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
@@ -116,26 +116,26 @@ async function main() {
       return 0;
     }
 
-    let session = o.session || process.env.BLINDFILL_SESSION;
+    let session = o.session || process.env.TOUCHFILL_SESSION;
     if (cmd === "request") {
       const site = pos[0];
-      if (!site) { console.error("usage: blindfill request <site> --reason <text>"); return 2; }
+      if (!site) { console.error("usage: touchfill request <site> --reason <text>"); return 2; }
       let opened = null;
       if (!session) {
-        opened = await client.call("session.open", { agent: o.agent || "blindfill-cli" });
+        opened = await client.call("session.open", { agent: o.agent || "touchfill-cli" });
         session = opened.session;
       }
       const r = await client.call("login.request", { session, site, reason: o.reason || "", tabUrl: o.tab });
       show(o, { ...r, session: opened ? session : undefined }, (x) => [
         x.status === "approved" ? `approved: grant ${x.grant} until ${x.expiresAt}` : `${x.status}${x.detail ? `: ${x.detail}` : ""}`,
         ...(x.items || []).map(itemLine),
-        opened ? `\nsession (keep it for fill): export BLINDFILL_SESSION=${session}` : "",
+        opened ? `\nsession (keep it for fill): export TOUCHFILL_SESSION=${session}` : "",
       ].filter(Boolean).join("\n"));
       return r.status === "approved" ? 0 : 1;
     }
-    if (!session) { console.error("no session: run `blindfill request` first, or set BLINDFILL_SESSION"); return 2; }
+    if (!session) { console.error("no session: run `touchfill request` first, or set TOUCHFILL_SESSION"); return 2; }
     if (cmd === "fill") {
-      if (!pos[0] || !o.tab) { console.error("usage: blindfill fill <grant> --tab <url> [--item <id>]"); return 2; }
+      if (!pos[0] || !o.tab) { console.error("usage: touchfill fill <grant> --tab <url> [--item <id>]"); return 2; }
       const r = await client.call("login.fill", { session, grant: pos[0], item: o.item, tabUrl: o.tab });
       show(o, r, (x) => `${x.ok ? "signed in" : `not signed in (${x.outcome})`}: ${x.detail}`);
       return r.ok ? 0 : 1;
@@ -153,11 +153,11 @@ async function main() {
     console.error(`unknown command ${cmd}\n\n${HELP}`);
     return 2;
   } catch (e) {
-    console.error(`blindfill: ${e.message}`);
+    console.error(`touchfill: ${e.message}`);
     return 1;
   } finally {
     client.close();
   }
 }
 
-main().then((code) => { if (code !== null) process.exitCode = code; }, (e) => { console.error(`blindfill: ${e.message}`); process.exitCode = 1; });
+main().then((code) => { if (code !== null) process.exitCode = code; }, (e) => { console.error(`touchfill: ${e.message}`); process.exitCode = 1; });

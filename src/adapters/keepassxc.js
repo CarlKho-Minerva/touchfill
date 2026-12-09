@@ -2,10 +2,10 @@
 //
 // Config:
 //   { "type": "keepassxc", "database": "/path/vault.kdbx", "keyFile": "/path/vault.keyx",
-//     "passwordCommand": ["security", "find-generic-password", "-w", "-s", "blindfill-kdbx"] }
+//     "passwordCommand": ["security", "find-generic-password", "-w", "-s", "touchfill-kdbx"] }
 // keyFile and passwordCommand are both optional; use whichever your database needs. The database
 // password, when there is one, is fetched by passwordCommand for each read and handed to
-// keepassxc-cli on stdin. It is never a command-line argument and never stored by blindfill.
+// keepassxc-cli on stdin. It is never a command-line argument and never stored by touchfill.
 
 import { run, errLine } from "./exec.js";
 

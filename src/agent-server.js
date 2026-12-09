@@ -23,12 +23,12 @@ export class AgentServer {
         c.once("connect", () => { c.destroy(); resolve(true); });
         c.once("error", () => resolve(false));
       });
-      if (alive) throw new Error(`another blindfill broker is already running (${this.path})`);
+      if (alive) throw new Error(`another touchfill broker is already running (${this.path})`);
       unlinkSync(this.path);
     }
     this.server = net.createServer((sock) => this.#accept(sock));
     await new Promise((resolve, reject) => {
-      this.server.once("error", (e) => reject(e.code === "EADDRINUSE" ? new Error("another blindfill broker is already running") : e));
+      this.server.once("error", (e) => reject(e.code === "EADDRINUSE" ? new Error("another touchfill broker is already running") : e));
       this.server.listen(this.path, resolve);
     });
     if (process.platform !== "win32") chmodSync(this.path, 0o600);

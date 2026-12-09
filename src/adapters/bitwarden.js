@@ -1,8 +1,8 @@
 // Bitwarden (and Vaultwarden), through the official bw command-line tool.
 //
-// Unlock bw yourself and give blindfill the session key, either in the environment the broker starts
+// Unlock bw yourself and give touchfill the session key, either in the environment the broker starts
 // with (BW_SESSION) or through a command that prints it:
-//   { "type": "bitwarden", "sessionCommand": ["security", "find-generic-password", "-w", "-s", "blindfill-bw"] }
+//   { "type": "bitwarden", "sessionCommand": ["security", "find-generic-password", "-w", "-s", "touchfill-bw"] }
 // bw returns whole items, passwords included, from `list items`; this adapter keeps only the name,
 // username and websites for search and reads the password again only for an approved fill.
 

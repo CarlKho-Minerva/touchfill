@@ -12,7 +12,7 @@
 // Nothing here keeps a secret after it returns: only references to the elements it filled.
 
 export function pageOp(op, a) {
-  const S = (globalThis.__blindfill ||= { filled: [], mark: "" });
+  const S = (globalThis.__touchfill ||= { filled: [], mark: "" });
 
   const visible = (el) => {
     if (!el || !el.isConnected || el.disabled || el.readOnly) return false;

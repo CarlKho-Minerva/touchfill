@@ -10,8 +10,8 @@ export class AgentClient {
       sock.once("connect", () => resolve(new AgentClient(sock)));
       sock.once("error", (e) => reject(new Error(
         e.code === "ENOENT" || e.code === "ECONNREFUSED"
-          ? "the blindfill broker is not running. Start it with: blindfill daemon"
-          : `cannot reach the blindfill broker: ${e.message}`)));
+          ? "the touchfill broker is not running. Start it with: touchfill daemon"
+          : `cannot reach the touchfill broker: ${e.message}`)));
     });
   }
 

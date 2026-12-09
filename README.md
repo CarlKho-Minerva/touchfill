@@ -1,11 +1,11 @@
-# blindfill
+# touchfill
 
 Let an AI agent sign in with your saved logins without ever seeing them.
 
 An agent that books, files or checks things for you sooner or later hits a sign-in page. Today you
 either paste the password into the chat, where it stays in a transcript and maybe a log, or you let
 the agent drive a browser where your password manager pops up and fills things the agent can then
-read. blindfill puts a small broker between the two. The agent asks for a login and says why. Your
+read. touchfill puts a small broker between the two. The agent asks for a login and says why. Your
 computer shows you that request, and you approve it with your fingerprint. A browser extension fills
 the form and submits it. The agent gets back the login's title, the username and whether the sign-in
 worked, and never the password.
@@ -14,7 +14,7 @@ It's an open, vendor-neutral version of the pattern 1Password shipped in July 20
 Claude": a biometric prompt for each task, the fill done by a browser extension outside the agent's
 view, only metadata back to the agent, a check of the page after every fill, and filled values wiped
 if the submit fails. 1Password's version works with 1Password vaults and the agents 1Password
-partners with. blindfill works with any
+partners with. touchfill works with any
 agent that speaks MCP or can run a command (Claude Code in a terminal, Codex, pi and others) and with
 three password managers: Proton Pass, KeePassXC and Bitwarden.
 
@@ -62,35 +62,36 @@ page's address, title, text, fields and accessibility tree, and the browser cons
 6. The agent hears `signed_in`, `rejected`, `needs_code` or another plain outcome. When it calls
    `end_task`, or disconnects, every grant in its session ends.
 
-Every request, approval, denial and fill goes into a hash-chained audit log in `~/.blindfill/`
-(`blindfill audit --verify` notices an edited or deleted line). The log never holds a password.
+Every request, approval, denial and fill goes into a hash-chained audit log in `~/.touchfill/`
+(`touchfill audit --verify` notices an edited or deleted line). The log never holds a password.
 
 ## Install
 
 You need Node 22 or newer and a Chromium-based browser that can load an unpacked extension.
 
 ```sh
-npm install -g github:CarlKho-Minerva/blindfill
+npm install -g https://github.com/CarlKho-Minerva/touchfill/releases/download/v0.1.0/touchfill-0.1.0.tgz
 ```
 
-(The name `blindfill` on the npm registry belongs to an unrelated package, so install from GitHub.)
+That's the packed release, the same files as the tag. To work on it instead, clone it and install the
+folder: `git clone https://github.com/CarlKho-Minerva/touchfill && npm install -g ./touchfill`.
 
 ### 1. Tell it about your password manager
 
-Create `~/.blindfill/config.json` with one or more adapters.
+Create `~/.touchfill/config.json` with one or more adapters.
 
-**Proton Pass**, through Proton's own `pass-cli`. Give blindfill its own Proton Pass agent with read
+**Proton Pass**, through Proton's own `pass-cli`. Give touchfill its own Proton Pass agent with read
 access to one vault, logged in with its own session folder, so it never uses your personal CLI
-session. Proton records every read blindfill makes, with its reason, in that agent's audit log
-(`pass-cli agent monitor blindfill`).
+session. Proton records every read touchfill makes, with its reason, in that agent's audit log
+(`pass-cli agent monitor touchfill`).
 
 ```sh
-pass-cli agent create blindfill --vault Personal --expiration 1m
-PROTON_PASS_SESSION_DIR=~/.blindfill/proton pass-cli login --pat <the token it printed>
+pass-cli agent create touchfill --vault Personal --expiration 1m
+PROTON_PASS_SESSION_DIR=~/.touchfill/proton pass-cli login --pat <the token it printed>
 ```
 
 ```json
-{ "adapters": [ { "type": "proton", "vault": "Personal", "sessionDir": "~/.blindfill/proton" } ] }
+{ "adapters": [ { "type": "proton", "vault": "Personal", "sessionDir": "~/.touchfill/proton" } ] }
 ```
 
 **KeePassXC**, through `keepassxc-cli` and a local `.kdbx` file. Use a key file, a command that
@@ -98,15 +99,15 @@ prints the database password (it goes to keepassxc-cli on stdin, never as an arg
 
 ```json
 { "adapters": [ { "type": "keepassxc", "database": "/Users/you/vault.kdbx",
-    "passwordCommand": ["security", "find-generic-password", "-w", "-s", "blindfill-kdbx"] } ] }
+    "passwordCommand": ["security", "find-generic-password", "-w", "-s", "touchfill-kdbx"] } ] }
 ```
 
-**Bitwarden** (or Vaultwarden), through `bw`. Unlock it yourself and give blindfill the session key,
+**Bitwarden** (or Vaultwarden), through `bw`. Unlock it yourself and give touchfill the session key,
 through the broker's environment (`BW_SESSION`) or a command that prints it.
 
 ```json
 { "adapters": [ { "type": "bitwarden",
-    "sessionCommand": ["security", "find-generic-password", "-w", "-s", "blindfill-bw"] } ] }
+    "sessionCommand": ["security", "find-generic-password", "-w", "-s", "touchfill-bw"] } ] }
 ```
 
 Other settings: `grantMinutes` (default 30, at most 480), `approvalTimeoutSeconds` (default 120),
@@ -118,9 +119,9 @@ error.
 ### 2. Start the broker
 
 ```sh
-blindfill doctor           # can this computer show the approval prompt?
-blindfill install-launchd  # macOS: start the broker at login, inside your session
-blindfill daemon           # or run it in the foreground
+touchfill doctor           # can this computer show the approval prompt?
+touchfill install-launchd  # macOS: start the broker at login, inside your session
+touchfill daemon           # or run it in the foreground
 ```
 
 On macOS the broker has to run in your login session for Touch ID to prompt, which is what
@@ -129,8 +130,8 @@ On macOS the broker has to run in your login session for Touch ID to prompt, whi
 ### 3. Load and pair the extension
 
 Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and pick the
-`extension` folder inside the installed package (`npm root -g` shows where that is, then
-`blindfill/extension`). The extension's options page shows a six-digit pairing code. The broker
+`extension` folder inside the installed package (run `npm root -g`; it's `touchfill/extension` in
+there). The extension's options page shows a six-digit pairing code. The broker
 asks you to approve the pairing with Touch ID and shows the same code; approve only if they match.
 The extension remembers that broker's key and won't talk to a different one until you choose
 **Forget pairing**.
@@ -140,31 +141,31 @@ The extension remembers that broker's key and won't talk to a different one unti
 Claude Code:
 
 ```sh
-claude mcp add blindfill -- blindfill-mcp
+claude mcp add touchfill -- touchfill-mcp
 ```
 
 Codex (`~/.codex/config.toml`):
 
 ```toml
-[mcp_servers.blindfill]
-command = "blindfill-mcp"
+[mcp_servers.touchfill]
+command = "touchfill-mcp"
 ```
 
-Any other MCP client: run `blindfill-mcp` over stdio. It offers five tools: `request_login`,
-`fill_login`, `list_grants`, `end_task` and `blindfill_status`.
+Any other MCP client: run `touchfill-mcp` over stdio. It offers five tools: `request_login`,
+`fill_login`, `list_grants`, `end_task` and `touchfill_status`.
 
 Agents without MCP can use the command line:
 
 ```sh
-blindfill request github.com --reason "open the failing CI run" --tab https://github.com/login
-export BLINDFILL_SESSION=<the session it printed>
-blindfill fill <grant> --tab https://github.com/login
-blindfill end
+touchfill request github.com --reason "open the failing CI run" --tab https://github.com/login
+export TOUCHFILL_SESSION=<the session it printed>
+touchfill fill <grant> --tab https://github.com/login
+touchfill end
 ```
 
 ## Security
 
-The short version: blindfill keeps your passwords out of everything an agent normally reads (its
+The short version: touchfill keeps your passwords out of everything an agent normally reads (its
 context, its tool results, logs, files, command lines and the page it looks at) and makes approval
 something only a person at the computer can give. It isn't a sandbox. The full threat model, with
 what each part defends against and what it doesn't, is in [docs/threat-model.md](docs/threat-model.md).
@@ -173,13 +174,13 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 ## Limits, honestly
 
 - **An agent that runs shell commands as you can read what you can.** That includes your password
-  manager's CLI session, the broker's key files and the extension's storage. blindfill stops the
+  manager's CLI session, the broker's key files and the extension's storage. touchfill stops the
   password from reaching the agent through the paths it normally uses; it doesn't stop a program
   that sets out to dig it out of your account. For that boundary, run the agent as a different
   operating-system user or in a container, and keep the broker and the browser in your own account.
 - **An agent that controls your browser through the DevTools protocol has a lot of power.** It could
   attach to the extension or read the page during the second or so the password is in a field.
-  blindfill checks and cleans the page after every fill, but it can't take that power away. Agents
+  touchfill checks and cleans the page after every fill, but it can't take that power away. Agents
   that work from screenshots or an accessibility snapshot fit this design better.
 - **The website gets your password.** That's the point of signing in. Site matching (exact host or a
   subdomain of a saved one, https only except on your own machine, the saved port) keeps a
@@ -197,14 +198,19 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## Relationship to other products
 
-blindfill isn't made, endorsed or reviewed by Proton, KeePassXC, Bitwarden, 1Password, Anthropic,
+touchfill isn't made, endorsed or reviewed by Proton, KeePassXC, Bitwarden, 1Password, Anthropic,
 OpenAI or anyone else named here. It uses each password manager's own public command-line tool.
 
 Some agent apps have their own rules about which password-manager integrations their agents may
 use. Whether a third-party broker like this one fits a given app's rules is for the company that
-makes the app to decide. blindfill makes no claim that it does, and it isn't a way around any of
+makes the app to decide. touchfill makes no claim that it does, and it isn't a way around any of
 them. It's built for agents that have no password-manager integration of their own: Claude Code in
 a terminal, Codex, pi and similar tools.
+
+Other open-source projects work on the same problem. One, also MIT licensed, is
+[blindfill](https://github.com/mics8128/blindfill), which drives a browser of its own, runs in more
+browsers than touchfill and handles passkeys. touchfill was briefly called blindfill too,
+by coincidence, and was renamed on its first day to keep the two apart.
 
 ## Tests
 

@@ -1,6 +1,6 @@
 # Security policy
 
-blindfill exists to keep passwords away from AI agents, so a way around that is the most important
+touchfill exists to keep passwords away from AI agents, so a way around that is the most important
 kind of bug it can have. Thank you for looking.
 
 ## Reporting a vulnerability
@@ -27,9 +27,9 @@ In scope, roughly in order of how much it matters:
 - Any way for a page, another extension or a local program to receive a fill meant for a different
   site, or to pair with the broker without the pairing prompt.
 - Replaying or forging a sealed command to the extension.
-- Editing or removing audit-log lines without `blindfill audit --verify` noticing.
+- Editing or removing audit-log lines without `touchfill audit --verify` noticing.
 
-Out of scope, because the [threat model](docs/threat-model.md) says blindfill doesn't defend
+Out of scope, because the [threat model](docs/threat-model.md) says touchfill doesn't defend
 against them: malware or an agent with a shell running as the same user, an agent with full DevTools
 control of the same browser profile, and a compromised password manager or browser. A report that
 narrows one of those is still welcome.

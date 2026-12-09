@@ -7,8 +7,8 @@ import { ensureHome, loadConfig } from "./config.js";
 
 export async function runDaemon() {
   // Print only the message of an unexpected error, never the error object, which could hold values.
-  process.on("uncaughtException", (e) => { console.error(`blindfill broker stopped: ${e && e.message}`); process.exit(1); });
-  process.on("unhandledRejection", (e) => { console.error(`blindfill broker error: ${e && e.message}`); });
+  process.on("uncaughtException", (e) => { console.error(`touchfill broker stopped: ${e && e.message}`); process.exit(1); });
+  process.on("unhandledRejection", (e) => { console.error(`touchfill broker error: ${e && e.message}`); });
   const home = ensureHome();
   const config = loadConfig(home);
   const d = await startDaemon({ approver: platformApprover(config), home, config, log: (m) => console.error(m) });

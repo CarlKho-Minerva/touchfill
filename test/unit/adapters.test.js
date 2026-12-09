@@ -32,12 +32,12 @@ test("Proton Pass: finds logins by title, keeps no secret in its index, never pu
     assert.deepEqual(found, [{ id: "AAAA1111", title: "GitHub", username: "carl@example.com", urls: ["https://github.com"], hasTotp: true }]);
     assertNoLeak(JSON.stringify(found), [pw], "search results");
     for (const f of readTree(home).filter((f) => !f.path.endsWith("vault.json"))) assertNoLeak(f.text, [pw], f.path);
-    const s = await a.getSecret("AAAA1111", { reason: "blindfill: test" });
+    const s = await a.getSecret("AAAA1111", { reason: "touchfill: test" });
     assert.equal(s.password, pw);
     assert.equal(s.totp, "123456");
     const log = calls.log();
     assertNoLeak(JSON.stringify(log.map((c) => c.argv)), [pw], "pass-cli arguments");
-    assert.ok(log.filter((c) => c.argv[1] === "view").every((c) => /^blindfill: /.test(c.reason)), "every read carries a reason");
+    assert.ok(log.filter((c) => c.argv[1] === "view").every((c) => /^touchfill: /.test(c.reason)), "every read carries a reason");
     assert.ok(log.every((c) => c.sessionDir === join(home, "proton")), "its own session folder");
     // A second search within a minute is served from memory and the index: no new pass-cli call at all.
     const before = log.length;
@@ -126,15 +126,15 @@ test("a leading ~ in a path setting means the home folder", async () => {
   const home = tempHome();
   try {
     writeFileSync(join(home, "config.json"), JSON.stringify({ adapters: [
-      { type: "proton", sessionDir: "~/.blindfill/proton" },
+      { type: "proton", sessionDir: "~/.touchfill/proton" },
       { type: "keepassxc", database: "~/vault.kdbx", keyFile: "/abs/key.keyx" },
     ] }));
     const cfg = loadConfig(home);
-    assert.equal(cfg.adapters[0].sessionDir, join(homedir(), ".blindfill/proton"));
+    assert.equal(cfg.adapters[0].sessionDir, join(homedir(), ".touchfill/proton"));
     assert.equal(cfg.adapters[1].database, join(homedir(), "vault.kdbx"));
     assert.equal(cfg.adapters[1].keyFile, "/abs/key.keyx", "absolute paths stay as they are");
     const [proton] = createAdapters(cfg);
-    assert.equal(proton.env.PROTON_PASS_SESSION_DIR, join(homedir(), ".blindfill/proton"));
+    assert.equal(proton.env.PROTON_PASS_SESSION_DIR, join(homedir(), ".touchfill/proton"));
   } finally {
     rmrf(home);
   }

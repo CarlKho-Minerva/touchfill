@@ -155,7 +155,7 @@ test("a page whose own script signs in (no form element)", async () => {
   await page.close();
 });
 
-test("a wrong saved password: the site refuses, blindfill says so, the page holds nothing", async () => {
+test("a wrong saved password: the site refuses, touchfill says so, the page holds nothing", async () => {
   const { page, f } = await signIn("/wrong", "Test site, old password");
   assert.equal(f.ok, false);
   assert.equal(f.outcome, "rejected");
@@ -181,7 +181,7 @@ test("a GET form, which would put the password in the address bar: refused", asy
   await page.close();
 });
 
-test("a form that never submits: blindfill clears what it filled", async () => {
+test("a form that never submits: touchfill clears what it filled", async () => {
   const { page, f } = await signIn("/stuck", "Test site");
   assert.equal(f.outcome, "not_submitted");
   const values = await page.evaluate(() => [...document.querySelectorAll("input")].map((i) => i.value));

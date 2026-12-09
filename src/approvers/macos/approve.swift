@@ -1,11 +1,11 @@
-// blindfill's approval prompt on macOS.
+// touchfill's approval prompt on macOS.
 //
 // Reads one request as JSON on stdin and writes one answer as JSON on stdout. The answer "approve"
 // can only come from LocalAuthentication succeeding, which needs a finger on Touch ID (or, if the
 // person chose it in config, an Apple Watch or the Mac's login password). There is no flag,
 // environment variable or input field that makes it say yes.
 //
-// Build: swiftc -O -swift-version 5 approve.swift -o blindfill-approve   (blindfill does this itself)
+// Build: swiftc -O -swift-version 5 approve.swift -o touchfill-approve   (touchfill does this itself)
 
 import AppKit
 import Foundation

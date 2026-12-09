@@ -1,4 +1,4 @@
-// Where blindfill keeps its state, and what its config file may say.
+// Where touchfill keeps its state, and what its config file may say.
 //
 // The config file chooses password-manager adapters, the extension port and how long grants last.
 // It cannot choose how approval happens: the approver is picked from the operating system alone
@@ -13,21 +13,21 @@ import { createHash } from "node:crypto";
 export const DEFAULT_PORT = 47017;
 export const MAX_GRANT_MINUTES = 8 * 60;
 
-export function blindfillHome() {
-  // BLINDFILL_HOME only moves the state folder (tests use a temporary one). It changes no behaviour.
-  return process.env.BLINDFILL_HOME || join(homedir(), ".blindfill");
+export function touchfillHome() {
+  // TOUCHFILL_HOME only moves the state folder (tests use a temporary one). It changes no behaviour.
+  return process.env.TOUCHFILL_HOME || join(homedir(), ".touchfill");
 }
 
-export function ensureHome(home = blindfillHome()) {
+export function ensureHome(home = touchfillHome()) {
   if (!existsSync(home)) mkdirSync(home, { recursive: true, mode: 0o700 });
   try { chmodSync(home, 0o700); } catch { /* Windows ignores modes; the folder is under the user's profile */ }
   return home;
 }
 
-export function agentSocketPath(home = blindfillHome()) {
+export function agentSocketPath(home = touchfillHome()) {
   if (process.platform === "win32") {
     const tag = createHash("sha256").update(home.toLowerCase()).digest("hex").slice(0, 12);
-    return `\\\\.\\pipe\\blindfill-${userInfo().username}-${tag}`;
+    return `\\\\.\\pipe\\touchfill-${userInfo().username}-${tag}`;
   }
   return join(home, "agent.sock");
 }
@@ -42,7 +42,7 @@ const DEFAULTS = {
   adapters: [],
 };
 
-export function loadConfig(home = blindfillHome()) {
+export function loadConfig(home = touchfillHome()) {
   const path = join(home, "config.json");
   let user = {};
   if (existsSync(path)) {

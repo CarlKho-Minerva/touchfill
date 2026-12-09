@@ -1,5 +1,5 @@
 // Put the broker together: audit log, extension link, agent socket.
-// The caller must pass the approver. The shipped program (bin/blindfilld.js) passes the operating
+// The caller must pass the approver. The shipped program (bin/touchfilld.js) passes the operating
 // system's prompt and has no way to pass anything else.
 
 import { join } from "node:path";
@@ -28,7 +28,7 @@ export async function startDaemon({ approver, home, config, adapters, socketPath
     throw e;
   }
   audit.append({ event: "broker.start", approver: approver.name, adapters: [...broker.adapters.keys()], port: ext.port });
-  log(`blindfill broker ready: agents on ${sockPath}, extension on 127.0.0.1:${ext.port}, approval by ${approver.name}`);
+  log(`touchfill broker ready: agents on ${sockPath}, extension on 127.0.0.1:${ext.port}, approval by ${approver.name}`);
   return {
     broker, ext, agents, audit, home: h, socketPath: sockPath,
     async close() {

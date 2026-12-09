@@ -1,5 +1,5 @@
 {
-  "name": "blindfill",
+  "name": "touchfill",
   "version": "0.1.0",
   "description": "Let AI agents sign in with your saved logins without ever seeing them. You approve each request with your fingerprint; a browser extension fills the page. Works with Proton Pass, KeePassXC and Bitwarden.",
   "type": "module",
@@ -7,9 +7,9 @@
   "author": "Carl Kho",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/CarlKho-Minerva/blindfill.git"
+    "url": "git+https://github.com/CarlKho-Minerva/touchfill.git"
   },
-  "homepage": "https://github.com/CarlKho-Minerva/blindfill#readme",
+  "homepage": "https://github.com/CarlKho-Minerva/touchfill#readme",
   "keywords": [
     "password-manager",
     "ai-agents",
@@ -24,9 +24,9 @@
     "node": ">=22"
   },
   "bin": {
-    "blindfill": "bin/blindfill.js",
-    "blindfill-mcp": "bin/blindfill-mcp.js",
-    "blindfilld": "bin/blindfilld.js"
+    "touchfill": "bin/touchfill.js",
+    "touchfill-mcp": "bin/touchfill-mcp.js",
+    "touchfilld": "bin/touchfilld.js"
   },
   "files": [
     "bin/",

@@ -1,6 +1,6 @@
-# blindfill threat model
+# touchfill threat model
 
-This page says what blindfill protects, from whom, how, and where it stops. If you find a way
+This page says what touchfill protects, from whom, how, and where it stops. If you find a way
 around anything listed under "defended", please report it (see [SECURITY.md](../SECURITY.md)).
 
 ## What we're protecting
@@ -15,8 +15,8 @@ around anything listed under "defended", please report it (see [SECURITY.md](../
 | Part | Runs as | Holds secrets? | Trusted for |
 |---|---|---|---|
 | The agent (Claude Code, Codex, pi, a script) | you, or another account | never | nothing |
-| `blindfill-mcp` and the `blindfill` command | the agent's process | never | passing requests along |
-| The broker (`blindfilld`) | you | for about a second per fill, in memory | matching sites, asking you, sealing |
+| `touchfill-mcp` and the `touchfill` command | the agent's process | never | passing requests along |
+| The broker (`touchfilld`) | you | for about a second per fill, in memory | matching sites, asking you, sealing |
 | The approval prompt (Touch ID helper, Windows Hello) | you, on your screen | no | showing you the request, taking your yes |
 | Your password manager's CLI | you | yes | storing secrets |
 | The browser extension | your browser | for about a second per fill, in memory | filling the page, checking it after |
@@ -88,11 +88,11 @@ disconnects; `end_task` ends them at once. Session tokens are stored only as has
 constant time. One approval request per session can be pending, and at most three across the broker,
 so an agent can't flood you with prompts.
 
-**Quiet edits to the record.** The audit log is hash-chained JSON lines. `blindfill audit --verify`
+**Quiet edits to the record.** The audit log is hash-chained JSON lines. `touchfill audit --verify`
 catches an edited, removed or reordered line. The log refuses fields named like secrets (password,
 token, code and so on).
 
-**Secrets at rest.** blindfill never writes a password or code to disk. It reads one from your
+**Secrets at rest.** touchfill never writes a password or code to disk. It reads one from your
 password manager only after you approve and only when the agent asks to fill, seals it for the
 extension and drops it. Search results kept for speed (`proton-index.json`) hold titles, usernames
 and websites only.
@@ -100,8 +100,8 @@ and websites only.
 ## Not defended
 
 **Malware, or an agent with a shell, running as you.** Anything that runs as your user account can
-read what you can: your password manager's CLI session, the broker's private key in `~/.blindfill/`,
-the browser's profile and the extension's storage. blindfill keeps the password out of the paths an
+read what you can: your password manager's CLI session, the broker's private key in `~/.touchfill/`,
+the browser's profile and the extension's storage. touchfill keeps the password out of the paths an
 agent normally uses; it doesn't contain a program that sets out to steal it. If you want that
 boundary, run the agent as a separate operating-system user or in a container or VM, and keep the
 broker and browser in your own account. The agent then reaches the broker only through its socket.
@@ -114,9 +114,9 @@ accessibility snapshots fit this design; an agent with raw DevTools access to th
 profile is effectively you.
 
 **A malicious site you approved.** The site you sign in to gets the password, as it would if you
-typed it. blindfill only makes sure it's the site you saved.
+typed it. touchfill only makes sure it's the site you saved.
 
-**A compromised password manager CLI or browser.** blindfill trusts them.
+**A compromised password manager CLI or browser.** touchfill trusts them.
 
 **Memory.** The password exists for a short time as a JavaScript string in the broker and the
 extension. JavaScript can't zero memory on demand, so a memory dump at the wrong moment could

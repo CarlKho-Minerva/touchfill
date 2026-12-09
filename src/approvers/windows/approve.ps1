@@ -1,4 +1,4 @@
-# blindfill's approval prompt on Windows (Windows PowerShell 5.1, which can call Windows Runtime APIs).
+# touchfill's approval prompt on Windows (Windows PowerShell 5.1, which can call Windows Runtime APIs).
 #
 # Reads one request as JSON on stdin and writes one answer as JSON on stdout. "approve" only comes
 # from Windows Hello verifying the person (fingerprint, face or the Windows Hello PIN). There is no
@@ -42,7 +42,7 @@ if ($req.kind -eq 'login') {
   if ($cands.Count -eq 0) { Send-Answer 'deny' @() 'nothing to approve' }
   Add-Type -AssemblyName System.Windows.Forms
   $form = New-Object System.Windows.Forms.Form
-  $form.Text = 'blindfill'
+  $form.Text = 'touchfill'
   $form.Width = 520; $form.Height = 300; $form.TopMost = $true; $form.StartPosition = 'CenterScreen'
   $label = New-Object System.Windows.Forms.Label
   $label.Left = 12; $label.Top = 10; $label.Width = 480; $label.Height = 70
