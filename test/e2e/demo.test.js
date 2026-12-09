@@ -41,7 +41,7 @@ before(async () => {
   home = tempHome("tf-demo-");
   userDir = mkdtempSync(join(tmpdir(), "tf-demo-chrome-"));
   const port = await freePort();
-  made = setupDemo({ home, port, password: PW });
+  made = setupDemo({ home, port, password: PW, backend: "keepassxc" });
   assertNoLeak(JSON.stringify(made), [PW], "what setup returns");
   site = await startWorkshop({ home, port });
   const config = { ...testConfig(made.brokerHome), adapters: JSON.parse(readFileSync(join(made.brokerHome, "config.json"), "utf8")).adapters };

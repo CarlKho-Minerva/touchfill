@@ -56,6 +56,14 @@ if (args[0] === "item" && args[1] === "list") {
   const i = find();
   if (!i) { console.error("Error: item not found"); process.exit(1); }
   console.log(JSON.stringify({ item: { id: i.id, content: { title: i.title, content: { Login: { username: i.username, email: "", password: i.password, urls: i.urls, totp_uri: i.totp ? "otpauth://totp/x?secret=ABC" : "" } } } } }));
+} else if (args[0] === "item" && args[1] === "create" && args[2] === "login") {
+  // An agent's session can read a vault but not add to it (the demo setup must use the person's own).
+  if (process.env.PROTON_PASS_SESSION_DIR) { console.error("Error: Could not perform operation. Reason: NotAllowed"); process.exit(1); }
+  const t = flag("from-template") === "-" ? JSON.parse(readFileSync(0, "utf8")) : { title: flag("title"), username: flag("username"), password: flag("password"), urls: [flag("url")].filter(Boolean) };
+  const id = `made-${vault.items.length + 1}`;
+  vault.items.push({ id, title: t.title, username: t.username || t.email || "", password: t.password, urls: t.urls || [], vaultName: flag("vault-name") });
+  if (process.env.STUB_VAULT) writeFileSync(process.env.STUB_VAULT, JSON.stringify(vault));
+  console.log(id);
 } else if (args[0] === "item" && args[1] === "totp") {
   const i = find();
   if (!i || !i.totp) { console.error("Error: no totp"); process.exit(1); }
