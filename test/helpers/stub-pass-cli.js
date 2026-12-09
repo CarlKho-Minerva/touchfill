@@ -2,10 +2,52 @@
 // TEST ONLY. Stands in for Proton's pass-cli, with the same JSON shapes (checked against pass-cli 2.7.0
 // on 2026-12-08: `item list` gives ids and titles only; `item view` gives the whole item). It records
 // every call (arguments and the reason variable) so tests can check what touchfill passed.
-import { readFileSync, appendFileSync } from "node:fs";
+import { readFileSync, appendFileSync, writeFileSync, existsSync, rmSync } from "node:fs";
 const args = process.argv.slice(2);
-const vault = JSON.parse(readFileSync(process.env.STUB_VAULT, "utf8"));
-if (process.env.STUB_LOG) appendFileSync(process.env.STUB_LOG, JSON.stringify({ argv: args, reason: process.env.PROTON_PASS_AGENT_REASON || null, sessionDir: process.env.PROTON_PASS_SESSION_DIR || null }) + "\n");
+const vault = process.env.STUB_VAULT ? JSON.parse(readFileSync(process.env.STUB_VAULT, "utf8")) : { items: [] };
+if (process.env.STUB_LOG) appendFileSync(process.env.STUB_LOG, JSON.stringify({ argv: args, reason: process.env.PROTON_PASS_AGENT_REASON || null, sessionDir: process.env.PROTON_PASS_SESSION_DIR || null, tokenSet: !!process.env.PROTON_PASS_PERSONAL_ACCESS_TOKEN }) + "\n");
+// Sessions, only when a test sets STUB_SESSION (a file standing for the agent's logged-in session).
+// Proton ends agent sessions after 2 hours; STUB_SESSION_USES ends one after that many commands.
+const sessionFile = process.env.STUB_SESSION;
+// STUB_SLOW_FAIL_ITEM: a read of that item that finds the session gone reports it late, after any
+// re-login started by the other reads has finished.
+const failLate = () => { if (process.env.STUB_SLOW_FAIL_ITEM && args.includes(`--item-id=${process.env.STUB_SLOW_FAIL_ITEM}`)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500); };
+if (sessionFile) {
+  const token = process.env.STUB_TOKEN;
+  const ownSession = !process.env.PROTON_PASS_SESSION_DIR; // the person's own CLI session, not an agent's
+  if (args[0] === "login") {
+    if (process.env.PROTON_PASS_PERSONAL_ACCESS_TOKEN !== token || args.includes("--pat")) { console.error("Error: Invalid personal access token"); process.exit(1); }
+    writeFileSync(sessionFile, JSON.stringify({ uses: 0, gen: 1 })); // gen 1: a session touchfill made
+    console.log("Successfully logged in as personal access token: touchfill");
+    process.exit(0);
+  }
+  if (args[0] === "logout") { rmSync(sessionFile, { force: true }); process.exit(0); }
+  if (args[0] === "agent" && (args[1] === "create" || args[1] === "renew")) {
+    if (!ownSession) { console.error("Error: Could not perform operation. Reason: NotAllowed"); process.exit(1); }
+    if (args[1] === "create" && process.env.STUB_AGENT_EXISTS) { console.error("Error: an agent with this name already exists"); process.exit(1); }
+    console.log(JSON.stringify({ token: `PROTON_PASS_PERSONAL_ACCESS_TOKEN=${token}`, instruction: "Log in with PROTON_PASS_PERSONAL_ACCESS_TOKEN set." }, null, 2));
+    process.exit(0);
+  }
+  if (!existsSync(sessionFile)) {
+    failLate();
+    console.error("\u001b[2m2026-12-09T04:38:34Z\u001b[0m \u001b[31mERROR\u001b[0m Command is not logout there is no session");
+    console.error("Error: This operation requires an authenticated client");
+    process.exit(1);
+  }
+  const st = JSON.parse(readFileSync(sessionFile, "utf8"));
+  st.uses += 1;
+  // STUB_SESSION_USES ends only the session a test planted (gen 0), never one touchfill made.
+  // STUB_ALWAYS_GONE ends every session, even one made a moment ago (a token Proton keeps refusing).
+  if (process.env.STUB_ALWAYS_GONE || (process.env.STUB_SESSION_USES && !st.gen && st.uses > Number(process.env.STUB_SESSION_USES))) {
+    rmSync(sessionFile, { force: true });
+    failLate();
+    console.error("Error: This operation requires an authenticated client");
+    process.exit(1);
+  }
+  writeFileSync(sessionFile, JSON.stringify(st));
+}
+// STUB_FAIL_WITH: every read fails with this error, which is not about the session.
+if (process.env.STUB_FAIL_WITH && args[0] === "item") { console.error(process.env.STUB_FAIL_WITH); process.exit(1); }
 const flag = (name) => { const a = args.find((x) => x.startsWith(`--${name}=`)); if (a) return a.split("=").slice(1).join("="); const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : undefined; };
 const find = () => vault.items.find((i) => i.id === flag("item-id"));
 if (args[0] === "item" && args[1] === "list") {

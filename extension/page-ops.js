@@ -114,14 +114,40 @@ export function pageOp(op, a) {
     // The service worker checked the tab's address a moment ago; the tab may have moved since. Write
     // nothing unless this document is still on exactly that origin.
     if (typeof a.origin !== "string" || location.origin !== a.origin) return { refused: "site_moved" };
-    const all = inputs();
-    const pws = all.filter((el) => el.type === "password" && !isTotp(el));
+    let all = inputs();
+    let pws = all.filter((el) => el.type === "password" && !isTotp(el));
+    if (pws.length > 1 && pws.every((el) => el.form)) {
+      // A sign-in form beside a sign-up form (Hacker News, many forums). Use the one form that holds a
+      // single password box and whose own buttons say sign in or log in and never sign up or create.
+      // Anything less clear-cut is refused below, as before.
+      const signIn = /sign ?in|log ?in/i;
+      const signUp = /sign ?up|create|register|join|new account/i;
+      const label = (b) => (b.innerText || b.value || b.getAttribute("aria-label") || "").trim();
+      const forms = [...new Set(pws.map((el) => el.form))].filter((f) => {
+        const own = pws.filter((el) => el.form === f);
+        if (own.length !== 1 || (own[0].getAttribute("autocomplete") || "") === "new-password") return false;
+        const words = [...f.querySelectorAll("button, input[type=submit], input[type=image]")].filter(visible).map(label);
+        return words.some((t) => signIn.test(t)) && !words.some((t) => signUp.test(t));
+      });
+      if (forms.length === 1) {
+        all = all.filter((el) => el.form === forms[0]);
+        pws = all.filter((el) => el.type === "password" && !isTotp(el));
+      }
+    }
+    if (pws.length > 1 && new Set(pws.map((el) => el.form)).size > 1 && !pws.some((el) => (el.getAttribute("autocomplete") || "") === "new-password")) {
+      return { refused: "ambiguous_form", detail: "this page has more than one sign-in form" };
+    }
     if (pws.length > 1 || pws.some((el) => (el.getAttribute("autocomplete") || "") === "new-password")) {
       return { refused: "signup_form", detail: "this looks like a sign-up or change-password form" };
     }
     const pw = pws[0] || null;
     const totp = all.find((el) => el !== pw && isTotp(el) && !isUser(el)) || null;
-    const user = all.find((el) => isUser(el) && (!pw || (el.compareDocumentPosition(pw) & Node.DOCUMENT_POSITION_FOLLOWING))) || null;
+    const beforePw = (el) => !pw || (el.compareDocumentPosition(pw) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const textLike = (el) => ["text", "email", "tel", ""].includes(el.type) && !isTotp(el) && !/search/.test(label(el));
+    // A classic sign-in form whose username box has no telling name (Hacker News calls it "acct"):
+    // the one text box before the password box, in the same form. More than one, and none is used.
+    const lone = pw && pw.form ? all.filter((el) => el.form === pw.form && textLike(el) && beforePw(el)) : [];
+    const user = all.find((el) => isUser(el) && beforePw(el)) || (lone.length === 1 ? lone[0] : null);
     const filled = { user: false, pass: false, totp: false };
     const els = [];
     let target = null;

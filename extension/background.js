@@ -300,6 +300,7 @@ async function settle(tabId, mark, kind) {
 
 const REFUSALS = {
   signup_form: "this looks like a sign-up or change-password form, so nothing was filled",
+  ambiguous_form: "this page has more than one sign-in form and touchfill could not tell which is meant, so nothing was filled",
   get_form: "the form would put the password in the address bar, so nothing was submitted",
   insecure_action: "the form would send the password over plain http, so nothing was submitted",
   site_moved: "the tab moved to another address just before the fill, so nothing was filled",

@@ -4,12 +4,15 @@
 
 import { spawn } from "node:child_process";
 
-export function run(cmd, args, { input = null, env = null, timeoutMs = 30_000, maxBytes = 8 << 20 } = {}) {
+export function run(cmd, args, { input = null, env = null, unset = [], timeoutMs = 30_000, maxBytes = 8 << 20 } = {}) {
+  // unset: variables the child must not inherit from this process (removed, not set to empty).
+  let childEnv = env ? { ...process.env, ...env } : process.env;
+  if (unset.length) { childEnv = { ...childEnv }; for (const k of unset) delete childEnv[k]; }
   return new Promise((resolve) => {
     let child;
     try {
       child = spawn(cmd, args, {
-        env: env ? { ...process.env, ...env } : process.env,
+        env: childEnv,
         stdio: ["pipe", "pipe", "pipe"],
         windowsHide: true,
         shell: false,

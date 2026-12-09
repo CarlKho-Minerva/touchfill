@@ -62,7 +62,7 @@ export function loadConfig(home = touchfillHome()) {
   cfg.adapters = cfg.adapters.map((a) => {
     if (!a || typeof a !== "object") return a;
     const out = { ...a };
-    for (const k of ["sessionDir", "database", "keyFile"]) if (typeof out[k] === "string") out[k] = expandHome(out[k]);
+    for (const k of ["sessionDir", "database", "keyFile", "tokenFile"]) if (typeof out[k] === "string") out[k] = expandHome(out[k]);
     return out;
   });
   // Keys that look like an attempt to turn approval off are rejected loudly, not ignored quietly.

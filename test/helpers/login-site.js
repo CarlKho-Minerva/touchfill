@@ -64,6 +64,25 @@ export function startSite({ user, pass, totpUser, totpPass, totpCode, extraAccou
     if (p === "/stuck") return send(res, page("Sign in", loginForm("/session"), "document.querySelector('form').addEventListener('submit', (e) => e.preventDefault());"));
     // A sign-up form: two password boxes.
     if (p === "/signup") return send(res, page("Create account", `<form method="post" action="/session"><input name="email" type="email"><input name="password" type="password" autocomplete="new-password"><input name="confirm" type="password" autocomplete="new-password"><button type="submit">Create</button></form>`));
+    // Sign in beside sign up, shaped like Hacker News's login page: two forms, two password boxes.
+    // Its username box is named "acct", which says nothing about usernames.
+    if (p === "/login-or-join") return send(res, page("Login", `<b>Login</b><br><br><form action="/hn/login" method="post"><input type="hidden" name="goto" value="news"><table border="0"><tr><td>username:</td><td><input type="text" name="acct" size="20" autocorrect="off" spellcheck="false" autocapitalize="off" autofocus="true"></td></tr><tr><td>password:</td><td><input type="password" name="pw" size="20"></td></tr></table><br><input type="submit" value="login"></form>
+<b>Create Account</b><br><br><form action="/join" method="post"><input type="hidden" name="creating" value="t"><table border="0"><tr><td>username:</td><td><input type="text" name="acct" size="20" autocorrect="off" spellcheck="false" autocapitalize="off"></td></tr><tr><td>password:</td><td><input type="password" name="pw" size="20"></td></tr></table><br><input type="submit" value="create account"></form>`));
+    if (p === "/hn/login") {
+      if (accounts.some((a) => body.acct === a.user && body.pw === a.pass)) return go(res, "/home");
+      return send(res, page("Login", "<p>Bad login.</p>"), 401);
+    }
+    // The same, plus boxes the fill must leave alone: a newsletter box outside both forms (an email box,
+    // so it looks like a username), and a site search box inside the sign-in form.
+    if (p === "/login-join-extras") return send(res, page("Login", `<input type="email" name="newsletter" placeholder="Get our newsletter">
+<form action="/hn/login" method="post"><input type="text" name="site-search" placeholder="Search"><input type="text" name="acct"><input type="password" name="pw"><input type="submit" value="login"></form>
+<form action="/join" method="post"><input type="text" name="acct"><input type="password" name="pw" autocomplete="new-password"><input type="password" name="pw2" autocomplete="new-password"><input type="submit" value="create account"></form>`));
+    // Two forms, and the one whose button says log in is really choosing a new password; the other says join.
+    if (p === "/new-password-says-login") return send(res, page("Sign in", `<form action="/join" method="post"><input type="email" name="email"><input type="password" name="password" autocomplete="new-password"><button type="submit">Log in</button></form>
+<form action="/join" method="post"><input type="email" name="email"><input type="password" name="password"><button type="submit">Join</button></form>`));
+    if (p === "/join") return send(res, page("Created", "<p>Account created.</p>"));
+    // Two forms that both say log in: no way to tell which is meant, so refused.
+    if (p === "/two-logins") return send(res, page("Sign in", `${loginForm("/session").replace("Sign in", "Log in")}${loginForm("/join").replace("Sign in", "Log in")}`));
     // A page with no form element: the page's own script sends the login.
     if (p === "/spa") return send(res, page("Sign in", `<div><input id="e" type="email" autocomplete="username"><input id="p" type="password"><button id="go">Log in</button><p id="msg"></p></div>`,
       `document.getElementById('go').onclick = async () => {

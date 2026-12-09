@@ -215,6 +215,50 @@ test("a sign-up form (two password boxes): nothing is filled", async () => {
   await page.close();
 });
 
+test("sign in beside sign up on one page (Hacker News's markup): only the sign-in form is filled and sent", async () => {
+  const signedBefore = posted("/hn/login").length;
+  const joinBefore = posted("/join").length;
+  const { page, f } = await signIn("/login-or-join", "Test site");
+  assert.equal(f.ok, true, JSON.stringify(f));
+  assert.equal(f.outcome, "signed_in");
+  const sent = posted("/hn/login").slice(signedBefore);
+  assert.equal(sent.length, 1, "the sign-in form was sent");
+  assert.ok(sent[0].acct && sent[0].pw, "with the username in its unhelpfully named box and the password");
+  assert.equal(posted("/join").length, joinBefore, "the create-account form was not");
+  await page.close();
+});
+
+test("sign in beside sign up: boxes outside the sign-in form, and its search box, are left alone", async () => {
+  const signedBefore = posted("/hn/login").length;
+  const joinBefore = posted("/join").length;
+  const { page, f } = await signIn("/login-join-extras", "Test site");
+  assert.equal(f.ok, true, JSON.stringify(f));
+  const sent = posted("/hn/login").slice(signedBefore);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0]["site-search"], "", "the search box stayed empty");
+  assert.ok(sent[0].acct && sent[0].pw, "the username went in the one plain box before the password");
+  assert.equal(posted("/join").length, joinBefore, "the create-account form was not sent");
+  await page.close();
+});
+
+test("a new-password form whose button says log in, beside a join form: refused, nothing sent", async () => {
+  const joinBefore = posted("/join").length;
+  const { page, f } = await signIn("/new-password-says-login", "Test site");
+  assert.equal(f.outcome, "signup_form");
+  assert.equal(posted("/join").length, joinBefore);
+  await page.close();
+});
+
+test("two forms that both say log in: refused, nothing sent", async () => {
+  const signedBefore = posted("/session").length;
+  const joinBefore = posted("/join").length;
+  const { page, f } = await signIn("/two-logins", "Test site");
+  assert.equal(f.outcome, "ambiguous_form");
+  assert.equal(posted("/session").length, signedBefore);
+  assert.equal(posted("/join").length, joinBefore);
+  await page.close();
+});
+
 test("a look-alike address (localhost instead of 127.0.0.1): refused before the vault is read", async () => {
   want = "Test site";
   const page = await ctx.newPage();

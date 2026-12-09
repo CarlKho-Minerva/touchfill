@@ -24,6 +24,9 @@ const HELP = `touchfill: let an AI agent sign in with your saved logins without 
   touchfill end                          end the session and drop its grants
   touchfill audit [--tail N] [--verify]  the audit log
   touchfill install-launchd              macOS: start the broker at login (so Touch ID can prompt)
+  touchfill setup proton [--vault <name>] [--expiration 1m] [--name touchfill] [--renew] [--token-file]
+                                         make touchfill's own Proton Pass agent from your pass-cli
+                                         session; its token goes in the Mac keychain, or a private file
 
 Sessions: "request" opens one and prints it. Keep it for later commands with
   export TOUCHFILL_SESSION=<session>      (or pass --session <session>)
@@ -36,7 +39,7 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a.startsWith("--")) {
       const k = a.slice(2);
-      if (["json", "deep", "verify", "help"].includes(k)) o[k] = true;
+      if (["json", "deep", "verify", "help", "renew", "token-file"].includes(k)) o[k] = true;
       else o[k] = argv[++i];
     } else pos.push(a);
   }
@@ -94,6 +97,23 @@ async function main() {
 `);
     console.log(`wrote ${plist}\nload it with: launchctl bootstrap gui/$(id -u) ${plist}`);
     return 0;
+  }
+
+  if (cmd === "setup") {
+    if (pos[0] !== "proton") { console.error("usage: touchfill setup proton [--vault <name>] [--expiration 1m] [--name touchfill] [--renew] [--token-file]"); return 2; }
+    const { setupProton } = await import("../src/setup-proton.js");
+    let r;
+    try {
+      r = await setupProton({ vault: o.vault || "Personal", expiration: o.expiration || "1m", name: o.name || "touchfill", renew: !!o.renew, ...(o["token-file"] ? { store: "file" } : {}) });
+    } catch (e) { console.error(e.message); return 1; }
+    show(o, r, (x) => [
+      `${x.renewed ? "Renewed" : "Made"} the Proton Pass agent "${x.name}" with access to vault ${x.vault}, for ${x.expiration}. Renew it before then with: touchfill setup proton --renew --name ${x.name}`,
+      `Its token is in ${x.where}, which only you can read. It was not printed anywhere.`,
+      x.logins === null ? `The agent logged in, but listing its logins failed: ${x.listProblem}` : `The agent is logged in and can see ${x.logins} logins.`,
+      `config.json now uses it: ${x.configPath}. Restart the broker to pick it up.`,
+      `Proton keeps a record of every read the agent makes: pass-cli agent monitor ${x.name}`,
+    ].join("\n"));
+    return r.logins === null ? 1 : 0;
   }
 
   if (cmd === "doctor") {

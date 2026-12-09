@@ -1,6 +1,6 @@
 # touchfill
 
-Let an AI agent sign in with your saved logins without ever seeing them.
+Let an AI agent sign in with your saved logins without ever seeing the passwords.
 
 An agent that books, files or checks things for you sooner or later hits a sign-in page. If the agent has no password-manager
 integration of its own, you either paste the password into the chat, where it stays in a transcript and maybe a log, or you let
@@ -10,18 +10,23 @@ computer shows you that request, and you approve it with your fingerprint. A bro
 the form and submits it. The agent gets back the login's title, the username and whether the sign-in
 worked, and never the password.
 
+touchfill was built for Proton Pass. Proton gives agents [access tokens](https://proton.me/support/pass-access-tokens):
+an agent reads logins through Proton's command-line tool, `pass-cli`, and Proton records every read
+with the reason the agent gave. But the agent receives the password itself, and as of December 2026
+Proton has no way to fill a login for an agent instead.
+[A request for exactly that](https://protonmail.uservoice.com/forums/953584-proton-pass-authenticator/suggestions/51603206-let-ai-agents-sign-in-without-receiving-credential)
+has been on Proton's feedback board since August 2026. touchfill fills the login from your Proton
+Pass vault and keeps the password away from the agent. It works with KeePassXC and Bitwarden too.
+
 It's an open, vendor-neutral version of the pattern 1Password shipped in July 2026 as
 [1Password for Claude](https://1password.com/press/2026/july/1password-for-claude) and widened in
 October as [1Password for Agents](https://1password.com/press/2026/october/1password-for-agents-trust-layer-personal-ai-agents).
 In 1Password's own description ([security notes](https://support.1password.com/1password-claude-security/)),
 you approve each request in the 1Password desktop app, its browser extension fills the login, the
 agent gets item metadata and success or failure, and filled values are cleared if the submission
-fails. touchfill
-does the same things its own way. 1Password's version works with 1Password vaults and the agents
-1Password partners with. touchfill works with any agent that speaks
-MCP or can run a command (Claude Code in a terminal, Codex, pi and others) and with four password
-managers: Proton Pass, KeePassXC, Bitwarden and 1Password. If your agent is one 1Password supports
-and your logins are in 1Password, use 1Password's own integration; touchfill is for the other cases.
+fails. touchfill does the same things its own way, for any agent that speaks MCP or can run a
+command (Claude Code in a terminal, Codex, pi and others). If your logins are in 1Password and your
+agent is one 1Password supports, use 1Password's own integration.
 
 One thing to know before you rely on it: touchfill keeps passwords out of everything an agent
 normally reads, but it isn't a sandbox. An agent that can run any shell command as you, or that has
@@ -47,7 +52,7 @@ has the details.
 | Whether you approved, denied or didn't answer | The one-time code |
 | Whether the sign-in went through, and why not if it didn't | Any way to approve on your behalf |
 | A grant id that stops working when the task ends or the time runs out | A way to ask for more fills once the grant is gone |
-| Whether a login has a one-time code saved, and the page's address after a fill | Anything else stored in the vault item |
+| Whether a login has a one-time code saved (not with 1Password, which doesn't say), and the page's address after a fill | Anything else stored in the vault item |
 
 Ending a grant stops further fills. It doesn't sign the browser out of a site the agent already
 signed in to; that session belongs to the site.
@@ -107,20 +112,30 @@ folder: `git clone https://github.com/CarlKho-Minerva/touchfill && npm install -
 
 ### 1. Tell it about your password manager
 
-Create `~/.touchfill/config.json` with one or more adapters.
+touchfill reads its password managers from `~/.touchfill/config.json`. For Proton Pass, one command writes that
+file for you; for the others, add the adapter shown below to it.
 
-**Proton Pass**, through Proton's own `pass-cli`. Give touchfill its own Proton Pass agent with read
-access to one vault, logged in with its own session folder, so it never uses your personal CLI
-session. Proton records every read touchfill makes, with its reason, in that agent's audit log
-(`pass-cli agent monitor touchfill`).
+**Proton Pass**, through Proton's own `pass-cli` (2.7 or later). touchfill uses a Proton Pass agent
+of its own, with its own session folder, so it never touches your personal CLI session. Make it in
+one step, from a terminal where you're signed in to `pass-cli` as yourself:
 
 ```sh
-pass-cli agent create touchfill --vault Personal --expiration 1m
-PROTON_PASS_SESSION_DIR=~/.touchfill/proton pass-cli login --pat <the token it printed>
+touchfill setup proton --vault Personal
 ```
 
+That creates an agent named `touchfill` that can read that vault for a month (`--expiration` takes
+`1h` up to `1y`). It saves the agent's token in your Mac's login keychain, or with `--token-file`
+(and on Windows and Linux) in a file only you can read. Then it logs the agent in and adds the
+adapter to `config.json`. The token is never printed and never put on a command line. Proton ends
+an agent's session after two hours, and touchfill logs back in by itself with the saved token. Run
+`touchfill setup proton --renew` before the token expires. Proton keeps its own record of every read
+touchfill makes, with the reason touchfill gave: `pass-cli agent monitor touchfill`.
+
+On a Mac the adapter it writes looks like this:
+
 ```json
-{ "adapters": [ { "type": "proton", "vault": "Personal", "sessionDir": "~/.touchfill/proton" } ] }
+{ "adapters": [ { "type": "proton", "vault": "Personal", "sessionDir": "~/.touchfill/proton",
+    "tokenCommand": ["security", "find-generic-password", "-a", "touchfill", "-s", "touchfill-proton", "-w"] } ] }
 ```
 
 **KeePassXC**, through `keepassxc-cli` and a local `.kdbx` file. Use a key file, a command that
@@ -140,34 +155,7 @@ in to a self-hosted Vaultwarden server, it should work the same way, but that ha
     "sessionCommand": ["security", "find-generic-password", "-w", "-s", "touchfill-bw"] } ] }
 ```
 
-**1Password**, through its command-line tool `op` (2.18 or later). The simplest route is 1Password's
-desktop app integration (Settings > Developer > Integrate with 1Password CLI). With it, `op` asks
-for 1Password's approval in addition to touchfill's. According to 1Password's
-[documentation](https://developer.1password.com/docs/cli/app-integration-security), that approval
-expires after ten minutes of inactivity or twelve hours overall. Point touchfill at a vault that
-holds only the logins agents may use.
-
-```json
-{ "adapters": [ { "type": "1password", "vault": "Agents" } ] }
-```
-
-Or sign `op` in with a 1Password service account scoped to that vault. That replaces 1Password's
-prompt, not touchfill's: a person at the computer still approves every login request. touchfill
-reads the token from a command each time and hands it to `op` in the environment, never as an
-argument:
-
-```json
-{ "adapters": [ { "type": "1password", "vault": "Agents",
-    "tokenCommand": ["security", "find-generic-password", "-w", "-s", "touchfill-op"] } ] }
-```
-
-Search uses [`op item list`](https://developer.1password.com/docs/cli/reference/management-commands/item),
-whose JSON gives each login's title, username (as `additional_information`) and websites but no
-secrets, and a test checks that search never calls anything else; the password
-and code are read with `op item get` only for an approved fill. `op` doesn't say in its list which
-logins hold a one-time code, so the agent isn't told in advance, but an approved fill still types the
-code. So far this adapter is tested against a stand-in for `op` built from 1Password's documented
-JSON, not against a live 1Password account.
+**1Password** works too, through its `op` tool: `{ "type": "1password", "vault": "Agents" }`, set up as in [docs/1password.md](docs/1password.md). It's tested only against a stand-in built from 1Password's documented output.
 
 Other settings: `grantMinutes` (default 30, at most 480), `approvalTimeoutSeconds` (default 120),
 `port` (default 47017) and, on macOS, `approval.macos`: `biometrics` (Touch ID only, the default),
@@ -266,10 +254,33 @@ makes the app to decide. touchfill makes no claim that it does, and it isn't a w
 them. It's built for agents that have no password-manager integration of their own: Claude Code in
 a terminal, Codex, pi and similar tools.
 
-Other open-source projects work on the same problem. One, also MIT licensed, is
-[blindfill](https://github.com/mics8128/blindfill), which drives a browser of its own, runs in more
-browsers than touchfill and handles passkeys. touchfill was briefly called blindfill too,
-by coincidence, and was renamed on its first day to keep the two apart.
+### Is touchfill's prompt the password manager's own approval?
+
+No, and that matters for one kind of rule. Some agent apps allow a credential tool only when you
+approve each item in the password manager's own interface and the password manager hands the value
+over directly, so the agent never sees it. The instructions Claude's desktop app gives Claude are
+worded this way. touchfill's approval
+is its own prompt (Touch ID or Windows Hello), and the value comes from the broker, which reads it
+through the manager's command-line tool. So as built, touchfill most likely doesn't meet a rule
+worded like that. Whether a third-party broker can ever count is the app maker's decision.
+
+For Proton Pass, the nearest thing today is Proton's own access control. You decide in Proton which
+vaults the agent can read (in the web app's access-token settings, or with `pass-cli`), and with
+`pass-cli agent access grant` you can give it single logins instead of a whole vault. Proton then
+logs every read with its reason. That makes the choice of logins Proton's, made ahead of time, but
+the moment of approval and the fill are still touchfill's. (touchfill hasn't been tested with an
+agent that has single-item grants only.) What would settle it is Proton filling a login for an
+agent itself, the way 1Password's extension does. Proton doesn't offer that yet.
+
+### Other open-source projects
+
+Other open-source projects work on the same problem. Two, both MIT licensed:
+[pass-broker](https://github.com/asafelobotomy/pass-broker) does something close for Proton Pass on
+Linux. An assistant connects to it as a remote MCP server and drives a browser on your computer
+through redacted tools, and you approve each use from a desktop notification.
+[blindfill](https://github.com/mics8128/blindfill) drives a browser of its own, runs in more
+browsers than touchfill and handles passkeys. touchfill was briefly called blindfill too, by
+coincidence, and was renamed on its first day to keep the two apart.
 
 ## Tests
 

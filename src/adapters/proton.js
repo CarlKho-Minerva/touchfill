@@ -1,9 +1,11 @@
 // Proton Pass, through its official command-line tool, pass-cli.
 //
-// Setup (once): make a Proton Pass agent for touchfill with read access to one vault, and log it in
-// with its own session folder, so touchfill never touches your own CLI session:
-//   pass-cli agent create touchfill --vault Personal --expiration 1m
-//   PROTON_PASS_SESSION_DIR=~/.touchfill/proton pass-cli login --pat <the token it printed>
+// Setup (once): `touchfill setup proton` makes a Proton Pass agent for touchfill from your own
+// pass-cli session, saves its token (in the Mac's login keychain, read back through "tokenCommand",
+// or in a file only you can read, "tokenFile") and logs the agent in with its own session folder, so
+// touchfill never touches your own CLI session. Proton ends an agent's session after 2 hours; with
+// either setting, touchfill logs back in by itself, with the token in pass-cli's environment, never
+// on a command line.
 // Every read touchfill makes carries a reason (PROTON_PASS_AGENT_REASON), which Proton records in
 // the agent's own audit log: `pass-cli agent monitor touchfill`.
 //
@@ -13,10 +15,23 @@
 // the rest at once. The password is read again only for an approved fill.
 
 import { join } from "node:path";
+import { readFileSync, statSync } from "node:fs";
 import { run, errLine } from "./exec.js";
 import { readJson, writeJsonPrivate } from "../config.js";
 
 const CONCURRENCY = 4;
+// What pass-cli prints when the session it was given is gone (none, or ended after Proton's 2 hours).
+const SESSION_GONE = /authenticated client|there is no session|not logged in|session (has )?expired|invalid (access )?token|unauthori[sz]ed|\b401\b|run `?pass-cli login/i;
+const TOKEN_VAR = "PROTON_PASS_PERSONAL_ACCESS_TOKEN";
+
+/** A Proton Pass agent token, from what `agent create` printed or a file holding it: "pst_...::...". */
+export function parseProtonToken(text) {
+  let t = String(text || "").trim();
+  if (t.startsWith("{")) { try { t = String(JSON.parse(t).token || ""); } catch { t = ""; } }
+  if (t.startsWith(`${TOKEN_VAR}=`)) t = t.slice(TOKEN_VAR.length + 1);
+  t = t.trim();
+  return /^pst_[A-Za-z0-9_-]+::[A-Za-z0-9_+/=-]+$/.test(t) ? t : null;
+}
 
 function mainLabel(host) {
   const parts = host.replace(/^www\./, "").split(".");
@@ -27,7 +42,7 @@ function mainLabel(host) {
 }
 
 export class ProtonPassAdapter {
-  constructor({ name = "proton", bin = "pass-cli", command = null, vault = "Personal", sessionDir = null, keyProvider = null, home = null, maxViews = 12 } = {}) {
+  constructor({ name = "proton", bin = "pass-cli", command = null, vault = "Personal", sessionDir = null, keyProvider = null, tokenFile = null, tokenCommand = null, home = null, maxViews = 12 } = {}) {
     this.name = name;
     this.cmd = Array.isArray(command) && command.length ? command.map(String) : [bin];
     this.vault = vault;
@@ -35,13 +50,69 @@ export class ProtonPassAdapter {
     this.env = { PROTON_PASS_NO_UPDATE_CHECK: "1" };
     if (sessionDir) this.env.PROTON_PASS_SESSION_DIR = sessionDir;
     if (keyProvider) this.env.PROTON_PASS_KEY_PROVIDER = keyProvider;
+    this.tokenFile = tokenFile ? String(tokenFile) : null;
+    this.tokenCommand = Array.isArray(tokenCommand) && tokenCommand.length ? tokenCommand.map(String) : null;
+    // Logging back in means logging the old session out first. Without its own session folder that
+    // would be your own pass-cli session, the one that can make and renew agents, so it is refused.
+    if ((this.tokenFile || this.tokenCommand) && !sessionDir) {
+      throw new Error('config.json: a Proton Pass "tokenFile" or "tokenCommand" needs "sessionDir", so touchfill logs in and out of its own session, never yours');
+    }
     this.indexPath = home ? join(home, `${name}-index.json`) : null;
     this.index = this.indexPath ? readJson(this.indexPath, {}) : {};
     this.listCache = null;
+    this.loggingIn = null;
+    this.sessionGen = 0; // goes up each time touchfill logs the agent back in
+  }
+
+  #raw(args, reason, timeoutMs) {
+    return run(this.cmd[0], [...this.cmd.slice(1), ...args], { env: { ...this.env, ...(reason ? { PROTON_PASS_AGENT_REASON: reason } : {}) }, timeoutMs });
   }
 
   async #pass(args, reason, timeoutMs = 45_000) {
-    return run(this.cmd[0], [...this.cmd.slice(1), ...args], { env: { ...this.env, ...(reason ? { PROTON_PASS_AGENT_REASON: reason } : {}) }, timeoutMs });
+    const gen = this.sessionGen;
+    const r = await this.#raw(args, reason, timeoutMs);
+    if (r.code === 0 || !SESSION_GONE.test(r.stderr || "")) return r;
+    if (!this.tokenFile && !this.tokenCommand) {
+      throw new Error('the Proton Pass agent is not logged in (Proton ends agent sessions after 2 hours). Run `touchfill setup proton`, or add "tokenFile" to this adapter so touchfill can log back in by itself');
+    }
+    // If another read already logged back in after this one started, use that session: logging in
+    // again would log out the fresh session the other reads are using.
+    if (this.sessionGen === gen) await this.#relogin();
+    return this.#raw(args, reason, timeoutMs);
+  }
+
+  async #token() {
+    let text;
+    if (this.tokenFile) {
+      let st;
+      try { st = statSync(this.tokenFile); } catch { throw new Error(`the Proton Pass token file ${this.tokenFile} is missing; run \`touchfill setup proton\``); }
+      if (process.platform !== "win32" && (st.mode & 0o077)) throw new Error(`the Proton Pass token file ${this.tokenFile} can be read by other users; run: chmod 600 ${this.tokenFile}`);
+      text = readFileSync(this.tokenFile, "utf8");
+    } else {
+      const [cmd, ...args] = this.tokenCommand;
+      const r = await run(cmd, args, { timeoutMs: 30_000 });
+      if (r.code !== 0) throw new Error(`tokenCommand failed: ${errLine(r)}`);
+      text = r.stdout;
+    }
+    const token = parseProtonToken(text);
+    if (!token) throw new Error("the Proton Pass token touchfill was given is not one (it should look like pst_...::...)");
+    return token;
+  }
+
+  /** Log the agent back in, once, however many reads noticed the session had gone. */
+  #relogin() {
+    if (!this.loggingIn) {
+      this.loggingIn = (async () => {
+        const token = await this.#token();
+        await this.#raw(["logout", "--force"], null, 30_000); // touchfill's own session folder only (see the constructor)
+        const r = await run(this.cmd[0], [...this.cmd.slice(1), "login"], { env: { ...this.env, [TOKEN_VAR]: token }, timeoutMs: 60_000 });
+        if (r.code !== 0) {
+          throw new Error(`the Proton Pass agent could not log back in: ${errLine(r, [token])}. If its token expired or was revoked, run \`touchfill setup proton --renew\``);
+        }
+        this.sessionGen += 1;
+      })().finally(() => { this.loggingIn = null; });
+    }
+    return this.loggingIn;
   }
 
   async #list() {

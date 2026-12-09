@@ -62,8 +62,13 @@ address rather than the one the agent named, and the code that writes into the p
 the page is still on exactly the origin that was just checked, so a tab that moves at the last
 moment gets nothing.
 
-**Forms that would leak.** The extension refuses sign-up forms (two password boxes, or
-`autocomplete="new-password"`), forms that send with GET (the password would land in the address
+**Forms that would leak.** The extension refuses sign-up and change-password forms (a form with two
+password boxes, or a box marked `autocomplete="new-password"`). When a page has a sign-in form beside
+a sign-up form, as Hacker News does, it fills only the one form that holds a single password box and
+whose own buttons say sign in or log in and never sign up, create, register or join; it touches no box
+outside that form, and if two forms qualify it fills nothing. These are guesses from the page's own
+words, so a page that labels a sign-up button "Log in" and marks nothing as a new password could
+still fool it; the tests in `test/e2e/browser.test.js` cover the cases above. It also refuses forms that send with GET (the password would land in the address
 bar and history), and forms that send anywhere but https (plain http only on your own machine).
 
 **Another password manager's pop-up.** While an agent holds a grant for a tab, the extension hides
@@ -99,6 +104,18 @@ command-line tools return whole items, passwords included, so those passwords pa
 broker's memory during a search, before you approve. The adapters keep titles, usernames and
 websites and drop the rest straight away (`src/adapters/proton.js`, `src/adapters/bitwarden.js`),
 and tests in `test/unit/adapters.test.js` check that no password survives into search results. Search results kept for speed (`proton-index.json`) hold titles, usernames and websites only.
+
+**The Proton Pass agent's token.** Proton ends an agent's session after two hours, so the broker
+keeps a way to log back in: `touchfill setup proton` puts the agent's token in the Mac's login
+keychain, or in a file only you can read (`tokenFile`, refused if other users can read it). The
+broker reads it only to log in, hands it to `pass-cli` in the environment, never as an argument,
+and takes it out of any error it reports. It logs in and out only in its own session folder, never
+your personal `pass-cli` session, and a config that would do otherwise is refused. Tests in
+`test/unit/proton-session.test.js` plant a canary token and check it appears in no argument list,
+error, log or file but the one meant to hold it. The same file checks the logging back in: reads that
+fail together cause one login, a read that fails after it only retries, errors that aren't an ended
+session (a missing vault, a 503, a timeout) cause none, and a session Proton keeps refusing is
+tried once and then reported.
 
 ## Not defended
 
