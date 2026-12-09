@@ -9,9 +9,9 @@
 import { run, errLine } from "./exec.js";
 
 export class BitwardenAdapter {
-  constructor({ name = "bitwarden", bin = "bw", sessionCommand = null } = {}) {
+  constructor({ name = "bitwarden", bin = "bw", command = null, sessionCommand = null } = {}) {
     this.name = name;
-    this.bin = bin;
+    this.cmd = Array.isArray(command) && command.length ? command.map(String) : [bin];
     this.sessionCommand = Array.isArray(sessionCommand) && sessionCommand.length ? sessionCommand : null;
   }
 
@@ -28,7 +28,7 @@ export class BitwardenAdapter {
 
   async #bw(args) {
     const env = await this.#env();
-    const r = await run(this.bin, args, { env, timeoutMs: 45_000 });
+    const r = await run(this.cmd[0], [...this.cmd.slice(1), ...args], { env, timeoutMs: 45_000 });
     return { r, session: env.BW_SESSION };
   }
 

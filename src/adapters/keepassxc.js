@@ -10,10 +10,10 @@
 import { run, errLine } from "./exec.js";
 
 export class KeePassXCAdapter {
-  constructor({ name = "keepassxc", bin = "keepassxc-cli", database, keyFile = null, passwordCommand = null, maxShows = 12 } = {}) {
+  constructor({ name = "keepassxc", bin = "keepassxc-cli", command = null, database, keyFile = null, passwordCommand = null, maxShows = 12 } = {}) {
     if (!database) throw new Error("keepassxc adapter: database is required");
     this.name = name;
-    this.bin = bin;
+    this.cmd = Array.isArray(command) && command.length ? command.map(String) : [bin];
     this.database = database;
     this.keyFile = keyFile;
     this.passwordCommand = Array.isArray(passwordCommand) && passwordCommand.length ? passwordCommand : null;
@@ -37,7 +37,7 @@ export class KeePassXCAdapter {
 
   async #cli(sub, args) {
     const pw = await this.#dbPassword();
-    const r = await run(this.bin, [sub, ...this.#unlockArgs(), ...args], { input: pw === null ? "" : pw + "\n", timeoutMs: 30_000 });
+    const r = await run(this.cmd[0], [...this.cmd.slice(1), sub, ...this.#unlockArgs(), ...args], { input: pw === null ? "" : pw + "\n", timeoutMs: 30_000 });
     return { r, pw };
   }
 

@@ -251,7 +251,13 @@ export class Broker {
     let secret = null;
     let result;
     try {
-      secret = await withTimeout(adapter.getSecret(it.rawId, { reason: `blindfill: ${s.agent} signing in to ${host} (${g.id})` }), 60_000, "reading the login timed out");
+      try {
+        secret = await withTimeout(adapter.getSecret(it.rawId, { reason: `blindfill: ${s.agent} signing in to ${host} (${g.id})` }), 60_000, "timed out");
+      } catch (e) {
+        // A vault tool's own error text could, in theory, echo a value it was handling. It never
+        // goes to the agent or the audit log; only the fact that the read failed does.
+        throw new BrokerError("vault_error", `could not read the login from ${adapter.name}${e.message === "timed out" ? " (timed out)" : ""}`);
+      }
       if (!secret || (!secret.password && !secret.username)) throw new BrokerError("empty_item", "the login has no username or password");
       result = await this.extLink.fill(tab, {
         sessionId: s.id, hosts: it.urls, username: secret.username || it.username || "",

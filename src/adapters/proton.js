@@ -27,9 +27,9 @@ function mainLabel(host) {
 }
 
 export class ProtonPassAdapter {
-  constructor({ name = "proton", bin = "pass-cli", vault = "Personal", sessionDir = null, keyProvider = null, home = null, maxViews = 12 } = {}) {
+  constructor({ name = "proton", bin = "pass-cli", command = null, vault = "Personal", sessionDir = null, keyProvider = null, home = null, maxViews = 12 } = {}) {
     this.name = name;
-    this.bin = bin;
+    this.cmd = Array.isArray(command) && command.length ? command.map(String) : [bin];
     this.vault = vault;
     this.maxViews = maxViews;
     this.env = { PROTON_PASS_NO_UPDATE_CHECK: "1" };
@@ -41,7 +41,7 @@ export class ProtonPassAdapter {
   }
 
   async #pass(args, reason, timeoutMs = 45_000) {
-    return run(this.bin, args, { env: { ...this.env, ...(reason ? { PROTON_PASS_AGENT_REASON: reason } : {}) }, timeoutMs });
+    return run(this.cmd[0], [...this.cmd.slice(1), ...args], { env: { ...this.env, ...(reason ? { PROTON_PASS_AGENT_REASON: reason } : {}) }, timeoutMs });
   }
 
   async #list() {

@@ -58,7 +58,7 @@ export function loadConfig(home = blindfillHome()) {
   cfg.approvalTimeoutSeconds = Math.min(Math.max(Number(cfg.approvalTimeoutSeconds) || 120, 10), 600);
   if (!["biometrics", "biometrics-or-watch", "owner"].includes(cfg.approval.macos)) cfg.approval.macos = "biometrics";
   if (!Array.isArray(cfg.adapters)) cfg.adapters = [];
-  // Keys that look like an attempt to skip approval are rejected loudly rather than ignored quietly.
+  // Keys that look like an attempt to turn approval off are rejected loudly, not ignored quietly.
   for (const k of Object.keys(user)) {
     if (/approve|bypass|skip|unattended|headless|yolo/i.test(k) && k !== "approval" && k !== "approvalTimeoutSeconds") {
       throw new Error(`config.json: "${k}" is not a setting. Approval cannot be switched off.`);

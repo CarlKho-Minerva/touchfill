@@ -38,8 +38,8 @@
     "docs/"
   ],
   "scripts": {
-    "test": "node --test --test-concurrency=1 test/unit/",
-    "test:e2e": "node --test --test-concurrency=1 test/e2e/",
+    "test": "node --test --test-concurrency=1 \"test/unit/*.test.js\"",
+    "test:e2e": "node --test --test-concurrency=1 \"test/e2e/*.test.js\"",
     "test:all": "npm test && npm run test:e2e",
     "check": "node --check bin/*.js src/*.js src/**/*.js extension/*.js extension/lib/*.js"
   },

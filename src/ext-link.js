@@ -58,6 +58,7 @@ export class ExtLink {
       this.wss.once("listening", resolve);
       this.wss.once("error", reject);
     });
+    this.port = this.wss.address().port;
     this.wss.on("error", () => {});
     this.wss.on("connection", (ws, req) => this.#accept(ws, req));
     return this;
