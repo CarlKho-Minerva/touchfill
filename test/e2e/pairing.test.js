@@ -8,21 +8,22 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright";
 import { startDaemon } from "../../src/daemon.js";
 import { FakeApprover } from "../helpers/fake-approver.js";
-import { tempHome, rmrf, testConfig, sleep } from "../helpers/util.js";
+import { tempHome, rmrf, testConfig, sleep, extensionFor, closedPort } from "../helpers/util.js";
 
-const EXT = fileURLToPath(new URL("../../extension", import.meta.url));
+let EXT; // a copy of the extension that only knows the test broker's port (extensionFor)
 let home, userDir, daemon, ctx, sw;
 
 before(async () => {
   home = tempHome("tf-pair-");
   userDir = mkdtempSync(join(tmpdir(), "tf-pair-chrome-"));
   daemon = await startDaemon({ approver: new FakeApprover(), home, config: testConfig(home), adapters: [], port: 0 });
+  // Start pointed at a dead port: this test slows the extension down first, then connects it itself.
+  EXT = extensionFor(await closedPort());
   ctx = await chromium.launchPersistentContext(userDir, {
     channel: "chromium", headless: true,
     args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`],
@@ -35,6 +36,7 @@ after(async () => {
   await daemon?.close();
   if (home) rmrf(home);
   if (userDir) rmrf(userDir);
+  if (EXT) rmrf(EXT);
 });
 
 test("an instant pairing approval on a slow extension: the first command still gets an answer", async () => {

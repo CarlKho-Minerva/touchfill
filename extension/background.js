@@ -37,21 +37,29 @@ async function idb(mode, fn) {
     tx.onerror = () => reject(tx.error);
   });
 }
-let keyCache = null;
-async function getKey() {
-  if (keyCache) return keyCache;
+// One key per extension, made once. On 2026-12-08 in Dia, the two startup paths below (the top-level
+// connect() and onInstalled) asked for the key at the same moment on a fresh install. Each found none
+// and made its own, so the socket paired with one key while commands were opened with the other and
+// the extension never answered. Every caller now shares the same promise.
+// (test/e2e/startup-race.test.js)
+let keyPromise = null;
+function getKey() {
+  if (!keyPromise) keyPromise = loadOrMakeKey().catch((e) => { keyPromise = null; throw e; });
+  return keyPromise;
+}
+async function loadOrMakeKey() {
   let k = await idb("readonly", (s) => s.get("ext"));
   if (!k) {
     const kp = await generateKeyPair(); // private half is non-extractable
     k = { privateKey: kp.privateKey, pub: await exportPublic(kp.publicKey) };
     await idb("readwrite", (s) => s.put(k, "ext"));
   }
-  keyCache = k;
   return k;
 }
 async function forgetPairing() {
-  keyCache = null;
+  keyPromise = null;
   await idb("readwrite", (s) => s.delete("ext"));
+  keyPromise = null; // a getKey() that ran during the delete may have cached the old key
   await chrome.storage.local.remove("brokerPub");
   await chrome.storage.session.remove("pendingBroker");
   await setStatus({ paired: false, code: null, note: "pairing forgotten; reconnecting" });
@@ -71,7 +79,16 @@ async function setStatus(patch) {
 
 // ------------------------------------------------------------------ connection
 
-async function connect() {
+// One socket at a time. connect() is called from several places (startup, onInstalled, the alarm, a
+// reconnect timer); openSocket() awaits storage before it sets ws, so without this guard two callers
+// could both pass the check and open two sockets (Dia, 2026-12-08).
+let connecting = null;
+function connect() {
+  if (!connecting) connecting = openSocket().finally(() => { connecting = null; });
+  return connecting;
+}
+
+async function openSocket() {
   if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) return;
   clearTimeout(reconnectTimer);
   const { port = DEFAULT_PORT } = await chrome.storage.local.get("port");

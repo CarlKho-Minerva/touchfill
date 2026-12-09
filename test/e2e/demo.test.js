@@ -6,7 +6,6 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import net from "node:net";
@@ -15,11 +14,11 @@ import { startDaemon } from "../../src/daemon.js";
 import { AgentClient } from "../../src/agent-client.js";
 import { createAdapters } from "../../src/adapters/index.js";
 import { FakeApprover } from "../helpers/fake-approver.js";
-import { tempHome, rmrf, canary, assertNoLeak, readTree, testConfig, sleep } from "../helpers/util.js";
+import { tempHome, rmrf, canary, assertNoLeak, readTree, testConfig, sleep, extensionFor } from "../helpers/util.js";
 import { setupDemo, findKeepassxcCli, DEMO_TITLE, DEMO_EMAIL } from "../../demo/setup.mjs";
 import { startWorkshop } from "../../demo/site.mjs";
 
-const EXT = fileURLToPath(new URL("../../extension", import.meta.url));
+let EXT; // a copy of the extension that only knows the test broker's port (extensionFor)
 const skip = !findKeepassxcCli() && "keepassxc-cli not installed";
 const PW = canary("DEMO");
 let home, made, site, daemon, ctx, client, userDir, consoleLines = [];
@@ -53,6 +52,7 @@ before(async () => {
     },
   });
   daemon = await startDaemon({ approver, home: made.brokerHome, config, adapters: createAdapters({ ...config, home: made.brokerHome }), port: 0 });
+  EXT = extensionFor(daemon.ext.port);
   ctx = await chromium.launchPersistentContext(userDir, {
     channel: "chromium", headless: true,
     args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`],
@@ -75,6 +75,7 @@ after(async () => {
   await site?.close();
   if (home) rmrf(home);
   if (userDir) rmrf(userDir);
+  if (EXT) rmrf(EXT);
 });
 
 async function signIn(path) {

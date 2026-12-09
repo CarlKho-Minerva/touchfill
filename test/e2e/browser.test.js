@@ -6,7 +6,6 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { randomInt } from "node:crypto";
@@ -16,11 +15,11 @@ import { AgentClient } from "../../src/agent-client.js";
 import { FakeApprover } from "../helpers/fake-approver.js";
 import { MemoryAdapter } from "../helpers/memory-adapter.js";
 import { startSite } from "../helpers/login-site.js";
-import { tempHome, rmrf, canary, assertNoLeak, readTree, testConfig, sleep } from "../helpers/util.js";
+import { tempHome, rmrf, canary, assertNoLeak, readTree, testConfig, sleep, extensionFor } from "../helpers/util.js";
 import { keepassxcCli, makeKdbx } from "../helpers/kdbx.js";
 import { KeePassXCAdapter } from "../../src/adapters/keepassxc.js";
 
-const EXT = fileURLToPath(new URL("../../extension", import.meta.url));
+let EXT; // a copy of the extension that only knows the test broker's port (extensionFor)
 const S = {
   user: "tester@example.com", pass: canary("MAIN"),
   totpUser: "totp@example.com", totpPass: canary("TOTP"),
@@ -66,6 +65,7 @@ before(async () => {
     },
   });
   daemon = await startDaemon({ approver, home, config: testConfig(home), adapters, port: 0 });
+  EXT = extensionFor(daemon.ext.port);
   ctx = await chromium.launchPersistentContext(userDir, {
     channel: "chromium", headless: true,
     args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`],
@@ -84,6 +84,7 @@ after(async () => {
   await site?.close();
   rmrf(home);
   rmrf(userDir);
+  if (EXT) rmrf(EXT);
 });
 
 /** Everything a DevTools-driving agent could read from the tab right now. */
