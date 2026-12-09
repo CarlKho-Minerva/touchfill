@@ -85,10 +85,15 @@ async function connect() {
   }
   ws = sock;
   sock.onopen = () => sock.send(JSON.stringify({ t: "hello", v: 1, pub: key.pub }));
+  // Control messages (welcome, pairing, paired, ...) run one at a time in the order they arrived, and
+  // each command waits for the control messages that came before it, so pairing state is saved before
+  // any command reads it. Commands themselves still run side by side. (test/e2e/pairing.test.js)
+  let control = Promise.resolve();
   sock.onmessage = (ev) => {
     let msg;
     try { msg = JSON.parse(ev.data); } catch { return; }
-    onMessage(sock, msg).catch(() => {});
+    if (msg.t === "cmd") { control.then(() => onMessage(sock, msg)).catch(() => {}); return; }
+    control = control.then(() => onMessage(sock, msg)).catch(() => {});
   };
   sock.onclose = () => {
     if (ws === sock) ws = null;

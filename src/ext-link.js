@@ -199,6 +199,9 @@ export class ExtLink {
     if (!live.length) throw new BrokerError("no_extension", "the touchfill browser extension is not connected");
     const answers = await Promise.all(live.map((c) => this.#command(c, "tab.resolve", { url, sessionId }, 8_000).then((r) => ({ c, r }), () => null)));
     const hits = answers.filter((a) => a && a.r && a.r.found);
+    if (answers.every((a) => !a)) {
+      throw new BrokerError("no_extension", "the touchfill browser extension did not answer; reload it, or open its settings page to check the pairing");
+    }
     if (!hits.length) {
       const amb = answers.find((a) => a && a.r && a.r.ambiguous);
       throw new BrokerError("no_tab", amb ? `${amb.r.ambiguous} tabs show that page; close the extras or bring the right one to the front` : "no open tab shows that page");
