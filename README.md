@@ -30,7 +30,7 @@ has the details.
 
 ```
  agent ──MCP or CLI──▶ broker ──asks──▶ Touch ID / Windows Hello prompt ◀── you
-   ▲                     │  reads the login only after you approve
+   ▲                     │  fills a login only after you approve
    │                     ▼
    │               password manager (pass-cli, keepassxc-cli, bw, op)
    │                     │  sealed for the extension, never stored
@@ -47,6 +47,7 @@ has the details.
 | Whether you approved, denied or didn't answer | The one-time code |
 | Whether the sign-in went through, and why not if it didn't | Any way to approve on your behalf |
 | A grant id that stops working when the task ends or the time runs out | A way to ask for more fills once the grant is gone |
+| Whether a login has a one-time code saved, and the page's address after a fill | Anything else stored in the vault item |
 
 Ending a grant stops further fills. It doesn't sign the browser out of a site the agent already
 signed in to; that session belongs to the site.
@@ -54,19 +55,26 @@ signed in to; that session belongs to the site.
 The tests plant random canary passwords and one-time codes in the vault, run the sign-in scenarios in the test suite,
 and then look for those canaries, plain, base64 and URL-encoded, in everything the agent side could
 touch: the MCP server's output, the command line's output, the broker's files and audit log, the
-page's address, title, text, fields and accessibility tree, and the browser console.
+page's address, title, text, fields and accessibility tree, and the browser console. Positive
+controls plant a canary on purpose, in each part of the page an agent reads and in each encoding the
+search knows, and check that the search finds it, so "nothing found" can't just mean the search
+wasn't looking. All of this checks what's left after
+each step, not what an agent with DevTools could catch mid-fill ([Limits, honestly](#limits-honestly)).
 
 ## How a sign-in goes
 
 1. The agent calls `request_login` with a site and a one-line reason.
-2. The broker looks up matching logins by metadata only and shows you a prompt: which agent, which
+2. The broker looks up the logins saved for that site and keeps only their titles, usernames and
+   websites. KeePassXC and 1Password hand it just that. Proton Pass's and Bitwarden's command-line
+   tools hand back whole items, passwords included, so the broker drops everything else as soon as it
+   reads them and sends none of it anywhere. Then it shows you a prompt: which agent, which
    site, its reason (labelled as the agent's own words), and a list of the matching logins. You pick
    one and confirm with Touch ID. Deny, or let it time out, and nothing else happens.
 3. The agent gets a grant for that login, scoped to its session and good for 30 minutes by default.
    While it holds the grant, the extension hides other password managers' pop-ups in that tab, so
    the agent can't click one into filling something.
-4. The agent calls `fill_login`. Only now does the broker read the password from your password
-   manager, seal it for the extension and forget it.
+4. The agent calls `fill_login`. Only now does the broker ask your password manager for the password
+   it will fill, seal it for the extension and forget it.
 5. The extension fills the form, follows two-step pages (email first, then password, then a one-time
    code), submits, and waits for the page to move on. It refuses sign-up forms, forms that would send
    the password in the address bar and forms that post to an insecure address. If the password shows
@@ -88,9 +96,9 @@ computer that can show the approval prompt: a Mac with Touch ID, or (experimenta
 On Linux the broker installs but refuses every request, because it has no prompt to ask you with.
 
 ```sh
-curl -LO https://github.com/CarlKho-Minerva/touchfill/releases/download/v0.1.0/touchfill-0.1.0.tgz
-shasum -a 256 touchfill-0.1.0.tgz   # compare with the checksum on the release page
-npm install -g ./touchfill-0.1.0.tgz
+curl -LO https://github.com/CarlKho-Minerva/touchfill/releases/download/v0.1.1/touchfill-0.1.1.tgz
+shasum -a 256 touchfill-0.1.1.tgz   # compare with the checksum on the release page
+npm install -g ./touchfill-0.1.1.tgz
 ```
 
 That's the packed release, the same files as the tag. (npm 12 refuses to install straight from a
@@ -123,8 +131,9 @@ prints the database password (it goes to keepassxc-cli on stdin, never as an arg
     "passwordCommand": ["security", "find-generic-password", "-w", "-s", "touchfill-kdbx"] } ] }
 ```
 
-**Bitwarden** (or Vaultwarden), through `bw`. Unlock it yourself and give touchfill the session key,
-through the broker's environment (`BW_SESSION`) or a command that prints it.
+**Bitwarden**, through `bw`. Unlock it yourself and give touchfill the session key,
+through the broker's environment (`BW_SESSION`) or a command that prints it. If your `bw` is logged
+in to a self-hosted Vaultwarden server, it should work the same way, but that hasn't been tested.
 
 ```json
 { "adapters": [ { "type": "bitwarden",

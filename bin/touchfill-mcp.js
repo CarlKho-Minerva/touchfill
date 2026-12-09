@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // touchfill's MCP server (stdio). Add it to any MCP-capable agent:
-//   claude mcp add touchfill -- npx touchfill-mcp
+//   claude mcp add touchfill -- touchfill-mcp
 // It opens one broker session per connection; the session and every grant in it end when the agent
 // disconnects. None of its tools can return a password or a one-time code.
 

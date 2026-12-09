@@ -16,7 +16,7 @@ around anything listed under "defended", please report it (see [SECURITY.md](../
 |---|---|---|---|
 | The agent (Claude Code, Codex, pi, a script) | you, or another account | never | nothing |
 | `touchfill-mcp` and the `touchfill` command | the agent's process | never | passing requests along |
-| The broker (`touchfilld`) | you | briefly, in memory, while it reads and seals one fill | matching sites, asking you, sealing |
+| The broker (`touchfilld`) | you | briefly, in memory: while it reads and seals one fill, and, for Proton Pass and Bitwarden, while it picks titles and usernames out of search results | matching sites, asking you, sealing |
 | The approval prompt (Touch ID helper, Windows Hello) | you, on your screen | no | showing you the request, taking your yes |
 | Your password manager's CLI | you | yes | storing secrets |
 | The browser extension | your browser | in memory and in the form, from the fill until the page moves on (at most about ten seconds) | filling the page, checking it after |
@@ -92,10 +92,13 @@ so an agent can't flood you with prompts.
 catches an edited, removed or reordered line. The log refuses fields named like secrets (password,
 token, code and so on).
 
-**Secrets at rest.** touchfill never writes a password or code to disk. It reads one from your
-password manager only after you approve and only when the agent asks to fill, seals it for the
-extension and drops it. Search results kept for speed (`proton-index.json`) hold titles, usernames
-and websites only.
+**Secrets at rest.** touchfill never writes a password or code to disk. It asks your password
+manager for one to fill only after you approve and only when the agent asks to fill, seals it for
+the extension and drops it. Searching is different for two managers: Proton Pass's and Bitwarden's
+command-line tools return whole items, passwords included, so those passwords pass through the
+broker's memory during a search, before you approve. The adapters keep titles, usernames and
+websites and drop the rest straight away (`src/adapters/proton.js`, `src/adapters/bitwarden.js`),
+and tests in `test/unit/adapters.test.js` check that no password survives into search results. Search results kept for speed (`proton-index.json`) hold titles, usernames and websites only.
 
 ## Not defended
 
@@ -135,4 +138,4 @@ the grant, which is why grants are short and scoped to one site's logins.
 - No passkeys or WebAuthn.
 - No approval prompt on Linux yet (so Linux refuses everything).
 - Windows Hello support is experimental and hasn't been exercised with a real device by the author.
-- The list of password-manager pop-ups that Agentic Mode hides is a list; a new design can slip past.
+- The list of password-manager pop-ups the extension hides while an agent holds a grant is a list; a new design can slip past.
