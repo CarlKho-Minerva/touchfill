@@ -29,14 +29,17 @@ export function assertNoLeak(text, secrets, where) {
   }
 }
 
-/** Every file under `dir`, read as text (binary files too: a leak is a leak). */
+/**
+ * Every regular file under `dir`, read as text (binary files too: a leak is a leak).
+ * Sockets and pipes are skipped: they hold no bytes at rest, and opening one fails on macOS.
+ */
 export function readTree(dir) {
   const out = [];
   const walk = (d) => {
     for (const e of readdirSync(d, { withFileTypes: true })) {
       const p = join(d, e.name);
       if (e.isDirectory()) walk(p);
-      else if (statSync(p).size < 20 << 20) out.push({ path: p, text: readFileSync(p).toString("latin1") });
+      else if (e.isFile() && statSync(p).size < 20 << 20) out.push({ path: p, text: readFileSync(p).toString("latin1") });
     }
   };
   walk(dir);
