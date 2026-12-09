@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "touchfill",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Fills logins you approved for an AI agent straight into the page, so the agent never sees them. Needs the touchfill broker running on this computer.",
   "minimum_chrome_version": "116",
   "background": {

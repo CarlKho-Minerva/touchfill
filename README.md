@@ -102,9 +102,9 @@ computer that can show the approval prompt: a Mac with Touch ID, or (experimenta
 On Linux the broker installs but refuses every request, because it has no prompt to ask you with.
 
 ```sh
-curl -LO https://github.com/CarlKho-Minerva/touchfill/releases/download/v0.1.1/touchfill-0.1.1.tgz
-shasum -a 256 touchfill-0.1.1.tgz   # compare with the checksum on the release page
-npm install -g ./touchfill-0.1.1.tgz
+curl -LO https://github.com/CarlKho-Minerva/touchfill/releases/download/v0.1.2/touchfill-0.1.2.tgz
+shasum -a 256 touchfill-0.1.2.tgz   # compare with the checksum on the release page
+npm install -g ./touchfill-0.1.2.tgz
 ```
 
 That's the packed release, the same files as the tag. (npm 12 refuses to install straight from a

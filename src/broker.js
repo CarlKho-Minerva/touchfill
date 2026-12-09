@@ -10,7 +10,7 @@ import { randomBytes, createHash, timingSafeEqual } from "node:crypto";
 import { parseSite, hostOf, pageAllowed, siteMatches, matchingHosts } from "./match.js";
 import { plainText, agentLabel, plainId, safeUsername } from "./sanitize.js";
 
-export const VERSION = "0.1.1";
+export const VERSION = "0.1.2";
 
 export class BrokerError extends Error {
   constructor(code, message) {

@@ -1,6 +1,6 @@
 {
   "name": "touchfill",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Let AI agents sign in with your saved logins without ever seeing the passwords. You approve each request with your fingerprint; a browser extension fills the page. Works with Proton Pass, KeePassXC, Bitwarden and 1Password.",
   "type": "module",
   "license": "MIT",
