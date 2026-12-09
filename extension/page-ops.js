@@ -111,6 +111,9 @@ export function pageOp(op, a) {
   };
 
   if (op === "fill") {
+    // The service worker checked the tab's address a moment ago; the tab may have moved since. Write
+    // nothing unless this document is still on exactly that origin.
+    if (typeof a.origin !== "string" || location.origin !== a.origin) return { refused: "site_moved" };
     const all = inputs();
     const pws = all.filter((el) => el.type === "password" && !isTotp(el));
     if (pws.length > 1 || pws.some((el) => (el.getAttribute("autocomplete") || "") === "new-password")) {

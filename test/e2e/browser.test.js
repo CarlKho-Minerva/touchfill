@@ -214,6 +214,20 @@ test("denied: nothing happens", async () => {
   await page.close();
 });
 
+test("the fill code writes nothing into a page that is not on the origin the extension just checked", async () => {
+  const { pageOp } = await import("../../extension/page-ops.js");
+  const page = await ctx.newPage();
+  await page.goto(site.origin + "/login");
+  const call = (origin) => page.evaluate(`(${pageOp.toString()})("fill", ${JSON.stringify({
+    u: S.user, p: S.pass, t: "", need: { user: true, pass: true, totp: false }, mark: "m", origin,
+  })})`);
+  assert.deepEqual(await call(`http://localhost:${site.port}`), { refused: "site_moved" });
+  assert.deepEqual(await call(undefined), { refused: "site_moved" });
+  const values = await page.evaluate(() => [...document.querySelectorAll("input")].map((i) => i.value));
+  assert.ok(values.every((v) => v === ""), "nothing was written");
+  await page.close();
+});
+
 test("Agentic Mode: a password manager's pop-up is hidden while the agent holds the tab, back after", async () => {
   want = "Test site";
   const page = await ctx.newPage();

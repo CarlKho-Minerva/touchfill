@@ -297,6 +297,7 @@ const REFUSALS = {
   signup_form: "this looks like a sign-up or change-password form, so nothing was filled",
   get_form: "the form would put the password in the address bar, so nothing was submitted",
   insecure_action: "the form would send the password over plain http, so nothing was submitted",
+  site_moved: "the tab moved to another address just before the fill, so nothing was filled",
   bad_action: "the form's target address could not be read, so nothing was submitted",
   no_submit_button: "no sign-in button was found; the filled values were cleared",
 };
@@ -308,7 +309,8 @@ async function doFill(m) {
   const need = { user: !!creds.u, pass: !!creds.p, totp: !!creds.t };
   let steps = 0;
   const done = async (ok, outcome, detail) => ({ ok, outcome, detail, steps, url: await tabUrl(tabId) });
-  const onSite = async () => siteMatches(await tabUrl(tabId), hosts);
+  // The tab's address if it is on one of the login's saved sites, otherwise null.
+  const onSite = async () => { const u = await tabUrl(tabId); return siteMatches(u, hosts) ? u : null; };
   try {
     if (!(await onSite())) return done(false, "site_mismatch", "the tab is not on a website saved with this login");
     await agenticOn(tabId, m.sessionId);
@@ -317,9 +319,11 @@ async function doFill(m) {
         return steps ? done(true, "signed_in", `the site moved on to ${hostOf(await tabUrl(tabId))}`) : done(false, "site_mismatch", "the tab left the login's site");
       }
       await waitReady(tabId);
+      const here = await onSite();
+      if (!here) return done(false, "site_mismatch", "the tab left the login's site");
       const mark = crypto.randomUUID();
       let r;
-      try { r = await run(tabId, "fill", { u: creds.u, p: creds.p, t: creds.t, need, mark }); } catch (e) {
+      try { r = await run(tabId, "fill", { u: creds.u, p: creds.p, t: creds.t, need, mark, origin: new URL(here).origin }); } catch (e) {
         return done(false, "error", "could not reach the page");
       }
       if (!r) return done(false, "error", "the page did not answer");
