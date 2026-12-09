@@ -33,9 +33,13 @@ test("shipped code never imports test code", () => {
 
 test("the only environment variables shipped code reads move folders, never behaviour", () => {
   const allowed = new Set(["TOUCHFILL_HOME", "TOUCHFILL_SESSION"]);
+  // PATH only where install-launchd copies it into the broker's launchd job, so the broker finds the
+  // same password-manager tools the person's shell does.
+  const allowedIn = { PATH: ["bin/touchfill.js"] };
   for (const f of shipped().filter((f) => f.path.endsWith(".js"))) {
+    const where = f.path.split("\\").join("/");
     for (const m of f.text.matchAll(/process\.env\.([A-Z_][A-Z0-9_]*)/g)) {
-      assert.ok(allowed.has(m[1]), `${f.path} reads process.env.${m[1]}`);
+      assert.ok(allowed.has(m[1]) || (allowedIn[m[1]] || []).some((s) => where.endsWith(s)), `${f.path} reads process.env.${m[1]}`);
     }
     assert.ok(!/process\.env\[/.test(f.text), `${f.path} reads process.env by computed name`);
   }

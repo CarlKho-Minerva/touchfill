@@ -11,7 +11,7 @@ import { AuditLog } from "../src/audit.js";
 import { touchfillHome, ensureHome, loadConfig } from "../src/config.js";
 import { platformApprover } from "../src/approvers/index.js";
 
-const HELP = `touchfill: let an AI agent sign in with your saved logins without ever seeing them.
+const HELP = `touchfill: let an AI agent sign in with your saved logins without ever seeing the passwords.
 
   touchfill daemon                       run the broker (approval by Touch ID / Windows Hello)
   touchfill status [--deep]              broker, adapters, extension
@@ -81,18 +81,25 @@ async function main() {
     const dir = join(homedir(), "Library", "LaunchAgents");
     mkdirSync(dir, { recursive: true });
     const plist = join(dir, "com.touchfill.broker.plist");
+    const xml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     const node = process.execPath;
     const script = fileURLToPath(new URL("./touchfilld.js", import.meta.url));
+    // launchd starts jobs with PATH=/usr/bin:/bin:/usr/sbin:/sbin, where Homebrew's pass-cli,
+    // keepassxc-cli, bw and op are not. Give the broker the PATH (and touchfill home) of the shell
+    // that installed it, so it finds the same tools you do.
+    const env = { PATH: process.env.PATH || "/usr/bin:/bin:/usr/sbin:/sbin" };
+    if (process.env.TOUCHFILL_HOME) env.TOUCHFILL_HOME = process.env.TOUCHFILL_HOME;
     writeFileSync(plist, `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>com.touchfill.broker</string>
-  <key>ProgramArguments</key><array><string>${node}</string><string>${script}</string></array>
+  <key>ProgramArguments</key><array><string>${xml(node)}</string><string>${xml(script)}</string></array>
+  <key>EnvironmentVariables</key><dict>${Object.entries(env).map(([k, v]) => `<key>${k}</key><string>${xml(v)}</string>`).join("")}</dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>SoftResourceLimits</key><dict><key>Core</key><integer>0</integer></dict>
   <key>HardResourceLimits</key><dict><key>Core</key><integer>0</integer></dict>
-  <key>StandardErrorPath</key><string>${join(ensureHome(), "broker.log")}</string>
+  <key>StandardErrorPath</key><string>${xml(join(ensureHome(), "broker.log"))}</string>
 </dict></plist>
 `);
     console.log(`wrote ${plist}\nload it with: launchctl bootstrap gui/$(id -u) ${plist}`);
