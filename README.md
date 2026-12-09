@@ -189,6 +189,11 @@ asks you to approve the pairing with Touch ID and shows the same code; approve o
 The extension remembers that broker's key and won't talk to a different one until you choose
 **Forget pairing**.
 
+If you deny the pairing, or nobody answers the prompt, that browser stops asking; its options page
+says so and offers **Pair again**, which asks once more with a new key. Each browser profile with
+the extension loaded has its own key and pairs separately, so load it only in the profile your agent
+uses.
+
 ### 4. Connect your agent
 
 Claude Code:

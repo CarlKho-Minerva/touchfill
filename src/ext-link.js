@@ -49,6 +49,13 @@ export class ExtLink {
     this.pending = new Map();
     this.pairing = false;
     this.lastPairAt = 0;
+    // Keys whose pairing was declined or went unanswered. While the broker runs it never asks about
+    // them again: an extension that keeps reconnecting (a copy in a second browser profile, or a
+    // 0.1.2 extension) would otherwise put a new prompt in front of the person every couple of
+    // minutes. A new key, from the extension's Pair again or Forget pairing, is asked about as usual.
+    // (test/unit/ext-link.test.js)
+    this.turnedDown = new Set();
+    this.deniedCloseMs = 5_000; // how long a refused extension waits before its socket closes
   }
 
   async start() {
@@ -141,6 +148,11 @@ export class ExtLink {
   }
 
   async #pair(conn) {
+    if (this.turnedDown.has(conn.pub)) {
+      conn.ws.send(JSON.stringify({ t: "pair-denied" }));
+      setTimeout(() => conn.ws.close(1008, "pairing declined"), this.deniedCloseMs).unref?.();
+      return;
+    }
     const code = await pairingCode(this.key.publicB64, conn.pub);
     conn.ws.send(JSON.stringify({ t: "pairing", broker: this.key.publicB64 }));
     if (this.pairing || Date.now() - this.lastPairAt < PAIR_COOLDOWN_MS) {
@@ -161,6 +173,8 @@ export class ExtLink {
     const ok = answer && answer.decision === "approve";
     this.audit.append({ event: "pair", decision: ok ? "approve" : String(answer?.decision || "deny"), pairCode: code, approver: this.approver.name });
     if (!ok) {
+      this.turnedDown.add(conn.pub);
+      if (this.turnedDown.size > 1000) this.turnedDown.delete(this.turnedDown.values().next().value);
       if (conn.ws.readyState === 1) {
         conn.ws.send(JSON.stringify({ t: "pair-denied" }));
         conn.ws.close(1008, "pairing declined");

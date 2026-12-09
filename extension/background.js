@@ -60,10 +60,10 @@ async function forgetPairing() {
   keyPromise = null;
   await idb("readwrite", (s) => s.delete("ext"));
   keyPromise = null; // a getKey() that ran during the delete may have cached the old key
-  await chrome.storage.local.remove("brokerPub");
+  await chrome.storage.local.remove(["brokerPub", "pairHold"]);
   await chrome.storage.session.remove("pendingBroker");
-  await setStatus({ paired: false, code: null, note: "pairing forgotten; reconnecting" });
-  if (ws) ws.close();
+  await setStatus({ paired: false, code: null, held: false, note: "pairing forgotten; reconnecting" });
+  if (ws) ws.close(); else connect();
 }
 
 // ------------------------------------------------------------------ status (shown on the settings page)
@@ -74,7 +74,7 @@ async function setStatus(patch) {
   await chrome.storage.session.set({ status: next });
   const text = next.code ? "PAIR" : next.connected && next.paired ? "" : "OFF";
   await chrome.action.setBadgeText({ text });
-  await chrome.action.setTitle({ title: next.code ? `touchfill: pairing code ${next.code}` : next.connected && next.paired ? "touchfill: ready" : "touchfill: broker not connected" });
+  await chrome.action.setTitle({ title: next.code ? `touchfill: pairing code ${next.code}` : next.connected && next.paired ? "touchfill: ready" : next.held ? "touchfill: not paired; open its settings and press Pair again" : "touchfill: broker not connected" });
 }
 
 // ------------------------------------------------------------------ connection
@@ -91,6 +91,10 @@ function connect() {
 async function openSocket() {
   if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) return;
   clearTimeout(reconnectTimer);
+  // A copy whose pairing was declined or went unanswered stays quiet until the person presses Pair
+  // again on the settings page; reconnecting by itself would ask them again every couple of minutes.
+  // (test/e2e/pairing-declined.test.js)
+  if ((await chrome.storage.local.get("pairHold")).pairHold) return;
   const { port = DEFAULT_PORT } = await chrome.storage.local.get("port");
   const key = await getKey();
   let sock;
@@ -158,7 +162,12 @@ async function onMessage(sock, msg) {
     await setStatus({ connected: true, paired: true, code: null, note: "" });
     return;
   }
-  if (msg.t === "pair-denied") { await setStatus({ paired: false, code: null, note: "pairing was declined" }); return; }
+  if (msg.t === "pair-denied") {
+    await chrome.storage.local.set({ pairHold: true });
+    await setStatus({ connected: false, paired: false, code: null, held: true, note: "the pairing was declined or nobody answered it, so touchfill stopped asking" });
+    sock.close();
+    return;
+  }
   if (msg.t === "pair-wait") { await setStatus({ note: String(msg.detail || "").slice(0, 120) }); return; }
   if (msg.t === "cmd") await onCommand(sock, msg, brokerPub);
 }
@@ -391,13 +400,15 @@ chrome.runtime.onMessage.addListener((req, sender, reply) => {
   (async () => {
     if (req && req.type === "status") {
       const { status = {} } = await chrome.storage.session.get("status");
-      const { port = DEFAULT_PORT } = await chrome.storage.local.get("port");
-      return { ...status, port };
+      const { port = DEFAULT_PORT, pairHold = false } = await chrome.storage.local.get(["port", "pairHold"]);
+      return { ...status, port, held: !!pairHold };
     }
     if (req && req.type === "set-port") {
       const port = Number(req.port);
       if (!(port > 1024 && port < 65536)) return { error: "port must be 1025 to 65535" };
       await chrome.storage.local.set({ port });
+      await chrome.storage.local.remove("pairHold"); // a different broker has never been asked
+      await setStatus({ held: false });
       if (ws) ws.close(); else connect();
       return { ok: true };
     }
@@ -407,5 +418,5 @@ chrome.runtime.onMessage.addListener((req, sender, reply) => {
   return true;
 });
 
-setStatus({ connected: false }).catch(() => {});
+chrome.storage.local.get("pairHold").then(({ pairHold }) => setStatus({ connected: false, held: !!pairHold })).catch(() => {});
 connect();

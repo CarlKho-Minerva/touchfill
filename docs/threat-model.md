@@ -81,7 +81,10 @@ extension port listens on 127.0.0.1 only and refuses connections whose Origin is
 extension. Origin can be forged by a local program, so it isn't the real check: pairing is. The
 extension holds a non-extractable key; pairing shows a six-digit code computed from both public
 keys in the extension's options page and in the Touch ID prompt, and you approve only if they match.
-Pairing prompts are rate-limited to one every 30 seconds. After pairing, every command to the
+Pairing prompts are rate-limited to one every 30 seconds, and a key whose pairing was denied or
+went unanswered isn't asked about again while the broker runs (it remembers the last thousand such
+keys), so a program that keeps connecting with the same key can't keep putting prompts in front of you. A new key still gets a prompt every 30
+seconds at most. After pairing, every command to the
 extension is sealed: ECDH P-256 with both the broker's long-term key and a fresh key per message,
 HKDF-SHA256, AES-256-GCM, with a 30-second expiry and a one-time id, so a captured command can't be
 replayed. The extension pins the broker's key and won't follow a different broker until you choose
