@@ -18,6 +18,11 @@ partners with. touchfill works with any
 agent that speaks MCP or can run a command (Claude Code in a terminal, Codex, pi and others) and with
 three password managers: Proton Pass, KeePassXC and Bitwarden.
 
+One thing to know before you rely on it: touchfill keeps passwords out of everything an agent
+normally reads, but it isn't a sandbox. An agent that can run any shell command as you, or that has
+full DevTools control of your browser, can still go looking. [Limits, honestly](#limits-honestly)
+has the details.
+
 ```
  agent ──MCP or CLI──▶ broker ──asks──▶ Touch ID / Windows Hello prompt ◀── you
    ▲                     │  reads the login only after you approve
@@ -36,7 +41,10 @@ three password managers: Proton Pass, KeePassXC and Bitwarden.
 | The login's title, username and saved websites | The password |
 | Whether you approved, denied or didn't answer | The one-time code |
 | Whether the sign-in went through, and why not if it didn't | Any way to approve on your behalf |
-| A grant id that stops working when the task ends or the time runs out | A copy of anything it could use after that |
+| A grant id that stops working when the task ends or the time runs out | A way to ask for more fills once the grant is gone |
+
+Ending a grant stops further fills. It doesn't sign the browser out of a site the agent already
+signed in to; that session belongs to the site.
 
 The tests plant random canary passwords and one-time codes in the vault, run every sign-in scenario,
 and then look for those canaries, plain, base64 and URL-encoded, in everything the agent side could

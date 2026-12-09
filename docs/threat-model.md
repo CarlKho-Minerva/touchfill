@@ -16,10 +16,10 @@ around anything listed under "defended", please report it (see [SECURITY.md](../
 |---|---|---|---|
 | The agent (Claude Code, Codex, pi, a script) | you, or another account | never | nothing |
 | `touchfill-mcp` and the `touchfill` command | the agent's process | never | passing requests along |
-| The broker (`touchfilld`) | you | for about a second per fill, in memory | matching sites, asking you, sealing |
+| The broker (`touchfilld`) | you | briefly, in memory, while it reads and seals one fill | matching sites, asking you, sealing |
 | The approval prompt (Touch ID helper, Windows Hello) | you, on your screen | no | showing you the request, taking your yes |
 | Your password manager's CLI | you | yes | storing secrets |
-| The browser extension | your browser | for about a second per fill, in memory | filling the page, checking it after |
+| The browser extension | your browser | in memory and in the form, from the fill until the page moves on (at most about ten seconds) | filling the page, checking it after |
 | The website | someone else | gets the password it asked for | nothing beyond that |
 
 Everything the agent sends is an untrusted claim: the site it names, the reason it gives, the name
@@ -108,13 +108,16 @@ broker and browser in your own account. The agent then reaches the broker only t
 
 **An agent with full DevTools control of your browser.** The Chrome DevTools Protocol can attach to
 extension service workers and to the isolated world the fill code runs in, and it can read a field
-during the moment it holds the password. The post-fill checks narrow the window to about a second;
-they can't close it against an agent that's watching for it. Agents that work from screenshots or
+while it holds the password. On a normal sign-in that's the moment between the fill and the page
+moving on; if the page doesn't move on, touchfill clears the fields after ten seconds. The checks
+shorten that window; they can't close it against an agent that's watching for it. Agents that work from screenshots or
 accessibility snapshots fit this design; an agent with raw DevTools access to the same browser
 profile is effectively you.
 
 **A malicious site you approved.** The site you sign in to gets the password, as it would if you
-typed it. touchfill only makes sure it's the site you saved.
+typed it. touchfill only checks that the page matches a site saved with the login (the same host or
+one of its subdomains, over https, on the saved port). It can't tell you whether that site is
+trustworthy.
 
 **A compromised password manager CLI or browser.** touchfill trusts them.
 

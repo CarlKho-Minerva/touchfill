@@ -120,6 +120,26 @@ test("pairing happened through the approver, with a six-digit code", () => {
   assert.match(pair.code, /^\d{3} \d{3}$/);
 });
 
+test("positive control: what an agent sees of a page does contain a secret planted in each place checked", async () => {
+  const page = await ctx.newPage();
+  await page.goto(site.origin + "/login");
+  const places = {
+    title: (s) => { document.title = s; },
+    text: (s) => { document.body.append(s); },
+    field: (s) => { document.querySelector("input[type=email]").value = s; },
+    label: (s) => { document.querySelector("button").setAttribute("aria-label", s); },
+    address: (s) => { history.replaceState(null, "", "#" + s); },
+  };
+  for (const [where, plant] of Object.entries(places)) {
+    const s = canary("CTRL");
+    await page.goto(site.origin + "/login");
+    await page.evaluate(`(${plant.toString()})(${JSON.stringify(s)})`);
+    const view = await agentView(page);
+    assert.throws(() => assertNoLeak(view, [s], where), /secret leaked/, `a secret in the page's ${where} must be caught`);
+  }
+  await page.close();
+});
+
 test("plain sign-in form: filled, submitted, signed in", async () => {
   const before = posted("/session").length;
   const { page, f } = await signIn("/login", "Test site");
