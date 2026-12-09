@@ -11,7 +11,9 @@ const loginForm = (action, extra = "", method = "post") => `<form method="${meth
   <label>Password <input name="password" type="password" autocomplete="current-password"></label>
   ${extra}<button type="submit">Sign in</button></form>`;
 
-export function startSite({ user, pass, totpUser, totpPass, totpCode }) {
+export function startSite({ user, pass, totpUser, totpPass, totpCode, extraAccounts = [] }) {
+  const accounts = [{ user, pass }, ...extraAccounts];
+  const knows = (b) => accounts.some((a) => b.email === a.user && b.password === a.pass);
   const received = [];
   const cookies = new Map();
   const readBody = (req) => new Promise((resolve) => {
@@ -30,7 +32,7 @@ export function startSite({ user, pass, totpUser, totpPass, totpCode }) {
 
     if (p === "/login" || p === "/wrong") return send(res, page("Sign in", loginForm("/session")));
     if (p === "/session") {
-      if (body.email === user && body.password === pass) return go(res, "/home");
+      if (knows(body)) return go(res, "/home");
       return send(res, page("Sign in", `<p class="error">That password is not right.</p>${loginForm("/session")}`), 401);
     }
     if (p === "/home") return send(res, page("Home", "<p>You are signed in.</p>"));

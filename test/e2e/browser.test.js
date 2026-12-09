@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { randomInt } from "node:crypto";
 import { chromium } from "playwright";
 import { startDaemon } from "../../src/daemon.js";
 import { AgentClient } from "../../src/agent-client.js";
@@ -22,10 +23,12 @@ import { KeePassXCAdapter } from "../../src/adapters/keepassxc.js";
 const EXT = fileURLToPath(new URL("../../extension", import.meta.url));
 const S = {
   user: "tester@example.com", pass: canary("MAIN"),
-  totpUser: "totp@example.com", totpPass: canary("TOTP"), totpCode: "246810",
-  wrong: canary("WRONG"), kpx: canary("KPX"),
+  totpUser: "totp@example.com", totpPass: canary("TOTP"),
+  // Eight random digits: a one-time code is a secret too, and this one is unlikely to turn up by chance.
+  totpCode: String(10_000_000 + randomInt(89_999_999)),
+  wrong: canary("WRONG"), kpxUser: "kpx@example.com", kpx: canary("KPX"),
 };
-const ALL = [S.pass, S.totpPass, S.wrong, S.kpx];
+const ALL = [S.pass, S.totpPass, S.totpCode, S.wrong, S.kpx];
 
 let home, site, daemon, ctx, client, approver, want, userDir, consoleLines = [];
 
@@ -41,7 +44,10 @@ async function waitFor(fn, ms = 15000, what = "condition") {
 before(async () => {
   home = tempHome("bf-e2e-");
   userDir = mkdtempSync(join(tmpdir(), "bf-chrome-"));
-  site = await startSite({ user: S.user, pass: S.pass, totpUser: S.totpUser, totpPass: S.totpPass, totpCode: S.totpCode });
+  site = await startSite({
+    user: S.user, pass: S.pass, totpUser: S.totpUser, totpPass: S.totpPass, totpCode: S.totpCode,
+    extraAccounts: [{ user: S.kpxUser, pass: S.kpx }],
+  });
   const o = site.origin;
   const mem = new MemoryAdapter({ items: [
     { id: "main", title: "Test site", username: S.user, password: S.pass, urls: [o] },
@@ -50,7 +56,7 @@ before(async () => {
   ] });
   const adapters = [mem];
   if (keepassxcCli()) {
-    const k = makeKdbx(home, [{ title: "KeePassXC test site", username: S.user, password: S.kpx, url: o }]);
+    const k = makeKdbx(home, [{ title: "KeePassXC test site", username: S.kpxUser, password: S.kpx, url: o }]);
     adapters.push(new KeePassXCAdapter({ bin: k.bin, database: k.db, keyFile: k.keyFile }));
   }
   approver = new FakeApprover({
