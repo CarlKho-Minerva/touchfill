@@ -80,6 +80,9 @@ Every request, approval, denial and fill goes into a hash-chained audit log in `
 
 ## Install
 
+To watch it work before you set up your own vault, [the demo](https://github.com/CarlKho-Minerva/touchfill/tree/main/demo) runs a made-up
+website and a throwaway KeePassXC vault on one Mac in about ten minutes.
+
 You need Node 22 or newer, a Chromium-based browser that can load an unpacked extension, and a
 computer that can show the approval prompt: a Mac with Touch ID, or (experimental) Windows Hello.
 On Linux the broker installs but refuses every request, because it has no prompt to ask you with.
