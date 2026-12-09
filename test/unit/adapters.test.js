@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { writeFileSync, readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { ProtonPassAdapter, BitwardenAdapter, KeePassXCAdapter, OnePasswordAdapter, createAdapters } from "../../src/adapters/index.js";
+import { mainLabel } from "../../src/adapters/proton.js";
 import { tempHome, rmrf, canary, assertNoLeak, readTree } from "../helpers/util.js";
 import { keepassxcCli, makeKdbx } from "../helpers/kdbx.js";
 
@@ -46,6 +47,48 @@ test("Proton Pass: finds logins by title, keeps no secret in its index, never pu
   } finally {
     rmrf(home);
   }
+});
+
+test("Proton Pass: an address like 127.0.0.1 opens only logins whose title names it", async () => {
+  const home = tempHome();
+  try {
+    const calls = stubVault(home, [
+      { id: "CONF2027", title: "CMBBE2027 ConfTool", username: "carl", password: canary("CONF"), urls: ["https://www.conftool.com/"] },
+      { id: "RIDE2101", title: "Paratransit (rider 210126)", username: "210126", password: canary("RIDE"), urls: ["https://example.org/"] },
+      { id: "DEMO0001", title: "North Pole Workshop (demo, 127.0.0.1)", username: "ada@workshop.test", password: canary("DEMO"), urls: ["http://127.0.0.1:4600"] },
+    ]);
+    const a = new ProtonPassAdapter({ command: [process.execPath, stub("stub-pass-cli.js")], vault: "Personal", home });
+    const found = await a.search("127.0.0.1");
+    assert.deepEqual(found.map((f) => f.id), ["DEMO0001"]);
+    const viewed = calls.log().filter((c) => c.argv[1] === "view").map((c) => c.argv.find((x) => x.startsWith("--item-id=")));
+    assert.deepEqual(viewed, ["--item-id=DEMO0001"], "no other login was opened");
+  } finally {
+    rmrf(home);
+  }
+});
+
+test("Proton Pass: a login pass-cli cannot open is reported, not quietly left out", async () => {
+  const home = tempHome();
+  try {
+    stubVault(home, [
+      { id: "AAAA1111", title: "GitHub", username: "a", password: canary("A"), urls: ["https://github.com"] },
+      { id: "BBBB2222", title: "GitHub work", username: "b", password: canary("B"), urls: ["https://github.com"] },
+    ]);
+    process.env.STUB_FAIL_VIEW_ITEM = "BBBB2222";
+    const a = new ProtonPassAdapter({ command: [process.execPath, stub("stub-pass-cli.js")], vault: "Personal", home });
+    await assert.rejects(a.search("github.com"), /could not open 1 of the 2 logins whose title names github: .*network unreachable/);
+  } finally {
+    delete process.env.STUB_FAIL_VIEW_ITEM;
+    rmrf(home);
+  }
+});
+
+test("Proton Pass: the title word for a host", () => {
+  for (const [host, want] of [
+    ["github.com", "github"], ["www.github.com", "github"], ["accounts.google.com", "google"], ["foo.co.uk", "foo"],
+    ["news.ycombinator.com", "ycombinator"], ["127.0.0.1", "127.0.0.1"], ["localhost", "localhost"], ["::1", "::1"],
+    ["x.com", "x.com"], ["t.co", "t.co"], ["ab.example.io", "example"],
+  ]) assert.equal(mainLabel(host), want, host);
 });
 
 test("Proton Pass: a failing pass-cli is reported, not swallowed", async () => {

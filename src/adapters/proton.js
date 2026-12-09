@@ -33,12 +33,19 @@ export function parseProtonToken(text) {
   return /^pst_[A-Za-z0-9_-]+::[A-Za-z0-9_+/=-]+$/.test(t) ? t : null;
 }
 
-function mainLabel(host) {
-  const parts = host.replace(/^www\./, "").split(".");
-  if (parts.length <= 2) return parts[0];
+// The word a login's title has to contain for touchfill to open it. An address (127.0.0.1, ::1), a
+// one-word host (localhost) or a label under three letters (x.com) is used whole: on 2026-12-09
+// 127.0.0.1 became "0", and touchfill opened every login with a 0 in its title.
+// (test/unit/adapters.test.js)
+export function mainLabel(host) {
+  const h = String(host).toLowerCase().replace(/^www\./, "");
+  if (/^[\d.]+$/.test(h) || h.includes(":") || !h.includes(".")) return h;
+  const parts = h.split(".");
   // keep the label before the public suffix, roughly: accounts.google.com -> google, foo.co.uk -> foo
   const sld = parts[parts.length - 2];
-  return ["co", "com", "org", "net", "gov", "ac", "edu"].includes(sld) && parts.length >= 3 ? parts[parts.length - 3] : sld;
+  const label = parts.length <= 2 ? parts[0]
+    : ["co", "com", "org", "net", "gov", "ac", "edu"].includes(sld) && parts.length >= 3 ? parts[parts.length - 3] : sld;
+  return label.length >= 3 ? label : h;
 }
 
 export class ProtonPassAdapter {
@@ -158,6 +165,7 @@ export class ProtonPassAdapter {
       return t.includes(label) || t.includes(host) || cachedHit;
     });
     const out = [];
+    const failed = [];
     const todo = wanted.slice(0, this.maxViews);
     const work = async () => {
       while (todo.length) {
@@ -165,7 +173,7 @@ export class ProtonPassAdapter {
         const cached = this.index[i.id];
         if (cached && cached.modified === i.modified) { out.push({ id: i.id, ...cached }); continue; }
         let item;
-        try { item = await this.#view(i.id, `touchfill: find logins for ${host}`); } catch { continue; }
+        try { item = await this.#view(i.id, `touchfill: find logins for ${host}`); } catch (e) { failed.push(e); continue; }
         const m = ProtonPassAdapter.meta(item);
         item = null; // the full item, password included, goes no further
         this.index[i.id] = { ...m, modified: i.modified };
@@ -174,6 +182,11 @@ export class ProtonPassAdapter {
     };
     await Promise.all(Array.from({ length: CONCURRENCY }, work));
     if (this.indexPath) writeJsonPrivate(this.indexPath, this.index);
+    // A login pass-cli could not open might be the one the site needs, so say so instead of leaving it
+    // out: the agent would otherwise hear "no saved login fits" with no reason (2026-12-09).
+    if (failed.length) {
+      throw new Error(`pass-cli could not open ${failed.length} of the ${out.length + failed.length} logins whose title names ${label}: ${failed[0].message}`);
+    }
     return out.map(({ modified, ...rest }) => rest);
   }
 
