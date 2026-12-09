@@ -78,10 +78,13 @@ Every request, approval, denial and fill goes into a hash-chained audit log in `
 You need Node 22 or newer and a Chromium-based browser that can load an unpacked extension.
 
 ```sh
-npm install -g https://github.com/CarlKho-Minerva/touchfill/releases/download/v0.1.0/touchfill-0.1.0.tgz
+curl -LO https://github.com/CarlKho-Minerva/touchfill/releases/download/v0.1.0/touchfill-0.1.0.tgz
+shasum -a 256 touchfill-0.1.0.tgz   # compare with the checksum on the release page
+npm install -g ./touchfill-0.1.0.tgz
 ```
 
-That's the packed release, the same files as the tag. To work on it instead, clone it and install the
+That's the packed release, the same files as the tag. (npm 12 refuses to install straight from a
+URL or a git repository unless you opt in, which is why the file is downloaded first.) To work on it instead, clone it and install the
 folder: `git clone https://github.com/CarlKho-Minerva/touchfill && npm install -g ./touchfill`.
 
 ### 1. Tell it about your password manager
