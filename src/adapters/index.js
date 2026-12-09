@@ -7,8 +7,9 @@
 import { ProtonPassAdapter } from "./proton.js";
 import { KeePassXCAdapter } from "./keepassxc.js";
 import { BitwardenAdapter } from "./bitwarden.js";
+import { OnePasswordAdapter } from "./onepassword.js";
 
-export { ProtonPassAdapter, KeePassXCAdapter, BitwardenAdapter };
+export { ProtonPassAdapter, KeePassXCAdapter, BitwardenAdapter, OnePasswordAdapter };
 
 export function createAdapters(config) {
   const out = [];
@@ -18,8 +19,9 @@ export function createAdapters(config) {
     if (spec.type === "proton") a = new ProtonPassAdapter({ ...spec, home: config.home });
     else if (spec.type === "keepassxc") a = new KeePassXCAdapter(spec);
     else if (spec.type === "bitwarden") a = new BitwardenAdapter(spec);
-    else throw new Error(`config.json: unknown adapter type ${JSON.stringify(spec.type)} (proton, keepassxc or bitwarden)`);
-    if (!/^[a-z][a-z0-9-]{0,30}$/.test(a.name)) throw new Error(`config.json: adapter name ${JSON.stringify(a.name)} must be short lowercase letters`);
+    else if (spec.type === "1password") a = new OnePasswordAdapter(spec);
+    else throw new Error(`config.json: unknown adapter type ${JSON.stringify(spec.type)} (proton, keepassxc, bitwarden or 1password)`);
+    if (!/^[a-z0-9][a-z0-9-]{0,30}$/.test(a.name)) throw new Error(`config.json: adapter name ${JSON.stringify(a.name)} must be short lowercase letters`);
     if (names.has(a.name)) throw new Error(`config.json: two adapters are named ${a.name}; give one a "name"`);
     names.add(a.name);
     out.push(a);

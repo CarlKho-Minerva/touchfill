@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { writeFileSync, readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { ProtonPassAdapter, BitwardenAdapter, KeePassXCAdapter, createAdapters } from "../../src/adapters/index.js";
+import { ProtonPassAdapter, BitwardenAdapter, KeePassXCAdapter, OnePasswordAdapter, createAdapters } from "../../src/adapters/index.js";
 import { tempHome, rmrf, canary, assertNoLeak, readTree } from "../helpers/util.js";
 import { keepassxcCli, makeKdbx } from "../helpers/kdbx.js";
 
@@ -85,6 +85,70 @@ test("Bitwarden: search drops the passwords bw returns; fills read them by id", 
   }
 });
 
+test("1Password: search reads only op's list, fills read by id, the token never reaches argv", async () => {
+  const home = tempHome();
+  const pw = canary("OP");
+  const other = canary("OPOTHER");
+  try {
+    const calls = stubVault(home, [
+      { id: "aaaaaaaaaaaaaaaaaaaaaaaaaa", title: "GitHub", username: "carl@example.com", password: pw, urls: ["https://github.com/login"], totp: "246810" },
+      { id: "bbbbbbbbbbbbbbbbbbbbbbbbbb", title: "Bank", username: "carl", password: other, urls: ["https://bank.example"] },
+      { id: "cccccccccccccccccccccccccc", title: "GitHub in another vault", username: "x", password: canary("OPVAULT"), urls: ["https://github.com"], vault: "Personal" },
+      { id: "dddddddddddddddddddddddddd", title: "GitLab", username: "y", password: canary("OPLAB"), urls: ["https://gitlab.com"], totp: "135790", totpInline: false },
+      { id: "eeeeeeeeeeeeeeeeeeeeeeeeee", title: "Example", username: "z", password: canary("OPBARE"), urls: ["example.org"] },
+    ]);
+    const token = "ops_test_" + canary("TOKEN");
+    process.env.STUB_TOKEN = token;
+    const tokenScript = join(home, "token.js");
+    writeFileSync(tokenScript, `process.stdout.write(${JSON.stringify(token)})`);
+    const a = new OnePasswordAdapter({ command: [process.execPath, stub("stub-op.js")], vault: "Agents", tokenCommand: [process.execPath, tokenScript] });
+    assert.equal((await a.status()).ok, true);
+    const found = await a.search("github.com");
+    assert.deepEqual(found, [{ id: "aaaaaaaaaaaaaaaaaaaaaaaaaa", title: "GitHub", username: "carl@example.com", urls: ["https://github.com/login"], hasTotp: false }]);
+    const s = await a.getSecret(found[0].id);
+    assert.equal(s.password, pw);
+    assert.equal(s.username, "carl@example.com");
+    assert.equal(s.totp, "246810");
+    assert.deepEqual((await a.search("example.org")).map((m) => m.urls), [["https://example.org"]], "a bare host saved in 1Password is read as https");
+    const lab = await a.getSecret("dddddddddddddddddddddddddd");
+    assert.equal(lab.totp, "135790", "falls back to op item get --otp when the JSON has no code");
+    await assert.rejects(a.getSecret("cccccccccccccccccccccccccc"), /op item get failed/, "stays inside its vault");
+    await assert.rejects(a.getSecret("../../etc"), /bad 1Password item id/);
+    const log = calls.log();
+    assert.ok(log.every((c) => c.hasToken && c.tokenOk), "every op call carries the service account token in its environment");
+    assert.ok(log.filter((c) => c.argv[0] === "item").every((c) => c.argv.includes("--vault") && c.argv.includes("Agents")));
+    assert.ok(log.filter((c) => c.argv[1] === "list").every((c) => !c.argv.includes("--reveal")), "search never asks op to reveal");
+    const before = calls.log().length;
+    await a.search("github.com");
+    assert.deepEqual(calls.log().slice(before).map((c) => c.argv.slice(0, 2).join(" ")), ["item list"], "search reads nothing but the list");
+    assertNoLeak(JSON.stringify(found), [pw, other], "search results");
+    assertNoLeak(JSON.stringify(log), [pw, other, token], "op arguments");
+    const bad = new OnePasswordAdapter({ command: [process.execPath, stub("stub-op.js")], vault: "Agents", tokenCommand: [process.execPath, "-e", "process.stdout.write('ops_wrong_' + 'x'.repeat(30))"] });
+    const err = await bad.status().catch((e) => e);
+    assert.match(String(err.message), /op whoami failed/);
+    assertNoLeak(String(err.message), ["ops_wrong_" + "x".repeat(30)], "status error");
+    assert.throws(() => new OnePasswordAdapter({ tokenCommand: ["x"] }), /needs a "vault"/);
+  } finally {
+    delete process.env.STUB_TOKEN;
+    rmrf(home);
+  }
+});
+
+test("1Password: the desktop app route needs a known account and passes no token", async () => {
+  const home = tempHome();
+  try {
+    const calls = stubVault(home, [{ id: "aaaaaaaaaaaaaaaaaaaaaaaaaa", title: "GitHub", username: "u", password: canary("OPAPP"), urls: ["https://github.com"] }]);
+    const a = new OnePasswordAdapter({ command: [process.execPath, stub("stub-op.js")] });
+    assert.equal((await a.status()).ok, true);
+    assert.equal((await a.search("github.com")).length, 1);
+    assert.ok(calls.log().every((c) => !c.hasToken && !c.argv.includes("--vault")));
+    writeFileSync(process.env.STUB_VAULT, JSON.stringify({ items: [], accounts: [] }));
+    await assert.rejects(a.status(), /Integrate with 1Password CLI/);
+  } finally {
+    rmrf(home);
+  }
+});
+
 test("KeePassXC: a real database, unlocked by key file, passwords only through stdout", { skip: !keepassxcCli() && "keepassxc-cli not installed" }, async () => {
   const home = tempHome();
   const pw = canary("KPX");
@@ -111,8 +175,8 @@ test("KeePassXC: a real database, unlocked by key file, passwords only through s
 test("config builds adapters and rejects unknown ones", () => {
   const home = tempHome();
   try {
-    const list = createAdapters({ home, adapters: [{ type: "proton" }, { type: "bitwarden" }, { type: "keepassxc", database: "x.kdbx" }] });
-    assert.deepEqual(list.map((a) => a.name), ["proton", "bitwarden", "keepassxc"]);
+    const list = createAdapters({ home, adapters: [{ type: "proton" }, { type: "bitwarden" }, { type: "keepassxc", database: "x.kdbx" }, { type: "1password" }] });
+    assert.deepEqual(list.map((a) => a.name), ["proton", "bitwarden", "keepassxc", "1password"]);
     assert.throws(() => createAdapters({ home, adapters: [{ type: "lastpass" }] }), /unknown adapter/);
     assert.throws(() => createAdapters({ home, adapters: [{ type: "proton" }, { type: "proton" }] }), /two adapters/);
   } finally {

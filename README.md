@@ -2,21 +2,26 @@
 
 Let an AI agent sign in with your saved logins without ever seeing them.
 
-An agent that books, files or checks things for you sooner or later hits a sign-in page. Today you
-either paste the password into the chat, where it stays in a transcript and maybe a log, or you let
+An agent that books, files or checks things for you sooner or later hits a sign-in page. If the agent has no password-manager
+integration of its own, you either paste the password into the chat, where it stays in a transcript and maybe a log, or you let
 the agent drive a browser where your password manager pops up and fills things the agent can then
 read. touchfill puts a small broker between the two. The agent asks for a login and says why. Your
 computer shows you that request, and you approve it with your fingerprint. A browser extension fills
 the form and submits it. The agent gets back the login's title, the username and whether the sign-in
 worked, and never the password.
 
-It's an open, vendor-neutral version of the pattern 1Password shipped in July 2026 as "1Password for
-Claude": a biometric prompt for each task, the fill done by a browser extension outside the agent's
-view, only metadata back to the agent, a check of the page after every fill, and filled values wiped
-if the submit fails. 1Password's version works with 1Password vaults and the agents 1Password
-partners with. touchfill works with any
-agent that speaks MCP or can run a command (Claude Code in a terminal, Codex, pi and others) and with
-three password managers: Proton Pass, KeePassXC and Bitwarden.
+It's an open, vendor-neutral version of the pattern 1Password shipped in July 2026 as
+[1Password for Claude](https://1password.com/press/2026/july/1password-for-claude) and widened in
+October as [1Password for Agents](https://1password.com/press/2026/october/1password-for-agents-trust-layer-personal-ai-agents).
+In 1Password's own description ([security notes](https://support.1password.com/1password-claude-security/)),
+you approve each request in the 1Password desktop app, its browser extension fills the login, the
+agent gets item metadata and success or failure, and filled values are cleared if the submission
+fails. touchfill
+does the same things its own way. 1Password's version works with 1Password vaults and the agents
+1Password partners with. touchfill works with any agent that speaks
+MCP or can run a command (Claude Code in a terminal, Codex, pi and others) and with four password
+managers: Proton Pass, KeePassXC, Bitwarden and 1Password. If your agent is one 1Password supports
+and your logins are in 1Password, use 1Password's own integration; touchfill is for the other cases.
 
 One thing to know before you rely on it: touchfill keeps passwords out of everything an agent
 normally reads, but it isn't a sandbox. An agent that can run any shell command as you, or that has
@@ -27,7 +32,7 @@ has the details.
  agent ──MCP or CLI──▶ broker ──asks──▶ Touch ID / Windows Hello prompt ◀── you
    ▲                     │  reads the login only after you approve
    │                     ▼
-   │               password manager (pass-cli, keepassxc-cli, bw)
+   │               password manager (pass-cli, keepassxc-cli, bw, op)
    │                     │  sealed for the extension, never stored
    │                     ▼
    └── title, username, ── browser extension ──fills and submits──▶ the website
@@ -46,7 +51,7 @@ has the details.
 Ending a grant stops further fills. It doesn't sign the browser out of a site the agent already
 signed in to; that session belongs to the site.
 
-The tests plant random canary passwords and one-time codes in the vault, run every sign-in scenario,
+The tests plant random canary passwords and one-time codes in the vault, run the sign-in scenarios in the test suite,
 and then look for those canaries, plain, base64 and URL-encoded, in everything the agent side could
 touch: the MCP server's output, the command line's output, the broker's files and audit log, the
 page's address, title, text, fields and accessibility tree, and the browser console.
@@ -65,8 +70,8 @@ page's address, title, text, fields and accessibility tree, and the browser cons
 5. The extension fills the form, follows two-step pages (email first, then password, then a one-time
    code), submits, and waits for the page to move on. It refuses sign-up forms, forms that would send
    the password in the address bar and forms that post to an insecure address. If the password shows
-   up anywhere on the page, it removes it and stops. If the form never submits, it clears what it
-   filled.
+   up anywhere on the page other than the password box it filled, it removes it and stops. If the
+   form never submits, it clears what it filled.
 6. The agent hears `signed_in`, `rejected`, `needs_code` or another plain outcome. When it calls
    `end_task`, or disconnects, every grant in its session ends.
 
@@ -75,7 +80,9 @@ Every request, approval, denial and fill goes into a hash-chained audit log in `
 
 ## Install
 
-You need Node 22 or newer and a Chromium-based browser that can load an unpacked extension.
+You need Node 22 or newer, a Chromium-based browser that can load an unpacked extension, and a
+computer that can show the approval prompt: a Mac with Touch ID, or (experimental) Windows Hello.
+On Linux the broker installs but refuses every request, because it has no prompt to ask you with.
 
 ```sh
 curl -LO https://github.com/CarlKho-Minerva/touchfill/releases/download/v0.1.0/touchfill-0.1.0.tgz
@@ -120,6 +127,35 @@ through the broker's environment (`BW_SESSION`) or a command that prints it.
 { "adapters": [ { "type": "bitwarden",
     "sessionCommand": ["security", "find-generic-password", "-w", "-s", "touchfill-bw"] } ] }
 ```
+
+**1Password**, through its command-line tool `op` (2.18 or later). The simplest route is 1Password's
+desktop app integration (Settings > Developer > Integrate with 1Password CLI). With it, `op` asks
+for 1Password's approval in addition to touchfill's. According to 1Password's
+[documentation](https://developer.1password.com/docs/cli/app-integration-security), that approval
+expires after ten minutes of inactivity or twelve hours overall. Point touchfill at a vault that
+holds only the logins agents may use.
+
+```json
+{ "adapters": [ { "type": "1password", "vault": "Agents" } ] }
+```
+
+Or sign `op` in with a 1Password service account scoped to that vault. That replaces 1Password's
+prompt, not touchfill's: a person at the computer still approves every login request. touchfill
+reads the token from a command each time and hands it to `op` in the environment, never as an
+argument:
+
+```json
+{ "adapters": [ { "type": "1password", "vault": "Agents",
+    "tokenCommand": ["security", "find-generic-password", "-w", "-s", "touchfill-op"] } ] }
+```
+
+Search uses [`op item list`](https://developer.1password.com/docs/cli/reference/management-commands/item),
+whose JSON gives each login's title, username (as `additional_information`) and websites but no
+secrets, and a test checks that search never calls anything else; the password
+and code are read with `op item get` only for an approved fill. `op` doesn't say in its list which
+logins hold a one-time code, so the agent isn't told in advance, but an approved fill still types the
+code. So far this adapter is tested against a stand-in for `op` built from 1Password's documented
+JSON, not against a live 1Password account.
 
 Other settings: `grantMinutes` (default 30, at most 480), `approvalTimeoutSeconds` (default 120),
 `port` (default 47017) and, on macOS, `approval.macos`: `biometrics` (Touch ID only, the default),
