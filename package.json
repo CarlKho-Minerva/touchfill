@@ -1,0 +1,52 @@
+{
+  "name": "blindfill",
+  "version": "0.1.0",
+  "description": "Let AI agents sign in with your saved logins without ever seeing them. You approve each request with your fingerprint; a browser extension fills the page. Works with Proton Pass, KeePassXC and Bitwarden.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Carl Kho",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CarlKho-Minerva/blindfill.git"
+  },
+  "homepage": "https://github.com/CarlKho-Minerva/blindfill#readme",
+  "keywords": [
+    "password-manager",
+    "ai-agents",
+    "mcp",
+    "autofill",
+    "proton-pass",
+    "keepassxc",
+    "bitwarden",
+    "security"
+  ],
+  "engines": {
+    "node": ">=20.11"
+  },
+  "bin": {
+    "blindfill": "bin/blindfill.js",
+    "blindfill-mcp": "bin/blindfill-mcp.js",
+    "blindfilld": "bin/blindfilld.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "extension/",
+    "README.md",
+    "LICENSE",
+    "SECURITY.md",
+    "docs/"
+  ],
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/unit/",
+    "test:e2e": "node --test --test-concurrency=1 test/e2e/",
+    "test:all": "npm test && npm run test:e2e",
+    "check": "node --check bin/*.js src/*.js src/**/*.js extension/*.js extension/lib/*.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  }
+}
